@@ -90,7 +90,10 @@ public class Minimap : MonoBehaviour
         }
 
         if (GameInput.MapPressed && GameManager.Instance != null && GameManager.Instance.Current == GameManager.State.Playing)
+        {
             SetBig(!big);
+            GameAudio.Play(Sfx.UiOpen);
+        }
     }
 
     // ---------- Fog ----------

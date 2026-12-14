@@ -75,23 +75,25 @@ public class PlayerInventory : MonoBehaviour
         if (GetPotions(type) <= 0)
         {
             GameUI.Instance?.ShowToast(type == PotionType.Health ? "Tidak punya potion darah." : "Tidak punya potion mana.");
+            GameAudio.Play(Sfx.Error);
             return;
         }
 
         if (type == PotionType.Health)
         {
-            if (player.Health.Current >= player.Health.Max) { GameUI.Instance?.ShowToast("Darah sudah penuh."); return; }
+            if (player.Health.Current >= player.Health.Max) { GameUI.Instance?.ShowToast("Darah sudah penuh."); GameAudio.Play(Sfx.Error); return; }
             HealthPotions--;
             player.Health.Heal(healthPotionAmount);
             FloatingText.Spawn($"+{healthPotionAmount:0} HP", player.Center + Vector2.up * 0.5f, FloatingText.HealColor);
         }
         else
         {
-            if (player.Mana.IsFull) { GameUI.Instance?.ShowToast("Mana sudah penuh."); return; }
+            if (player.Mana.IsFull) { GameUI.Instance?.ShowToast("Mana sudah penuh."); GameAudio.Play(Sfx.Error); return; }
             ManaPotions--;
             player.Mana.Restore(manaPotionAmount);
             FloatingText.Spawn($"+{manaPotionAmount:0} MP", player.Center + Vector2.up * 0.5f, FloatingText.ManaColor);
         }
+        GameAudio.Play(Sfx.PotionDrink);
         Changed?.Invoke();
     }
 }

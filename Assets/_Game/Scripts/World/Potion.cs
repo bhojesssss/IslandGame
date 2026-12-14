@@ -18,6 +18,7 @@ public abstract class Potion : Consumable
     protected override void OnCollected(PlayerController player)
     {
         player.Inventory.TryAddPotion(Type);
+        GameAudio.Play(Sfx.PotionPickup);
         FloatingText.Spawn($"+1 {Label}", transform.position, TextColor, 3f);
     }
 }

@@ -192,6 +192,8 @@ static class PixelArt
                 '_' => C(136, 132, 120),
                 '#' => C(52, 74, 34),
                 'T' => C(70, 94, 42),
+                'W' or 'F' => C(112, 102, 90), // vault walls
+                'S' => C(150, 146, 134),       // vault stairs
                 _ => C(98, 120, 52),
             };
             t.SetPixel(x, y, c);

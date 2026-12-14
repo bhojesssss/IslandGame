@@ -35,8 +35,14 @@ public class UpgradeRow : MonoBehaviour
         if (player == null) return;
 
         if (player.Stats.TryUpgrade(type, player.Inventory))
+        {
             GameUI.Instance?.ShowToast($"{PlayerStats.DisplayName(type)} meningkat!");
+            GameAudio.Play(Sfx.Upgrade);
+        }
         else
+        {
             GameUI.Instance?.ShowToast("Emas tidak cukup.");
+            GameAudio.Play(Sfx.Error);
+        }
     }
 }

@@ -35,13 +35,19 @@ public class RunePuzzle : MonoBehaviour
 
         if (correctOrder[touched.Count - 1] != stone)
         {
+            GameAudio.Play(Sfx.RuneFail);
             StartCoroutine(ResetAfterDelay());
             return;
         }
 
+        // Each correct rune rings one step higher (root, third, fifth, octave).
+        int[] semitones = { 0, 4, 7, 12 };
+        GameAudio.Play(Sfx.RuneOn, null, Mathf.Pow(2f, semitones[(touched.Count - 1) % semitones.Length] / 12f));
+
         if (touched.Count == correctOrder.Length)
         {
             IsSolved = true;
+            GameAudio.Play(Sfx.PuzzleSolved);
             GameUI.Instance?.ShowToast(solvedMessage);
             CameraFollow.Shake(0.12f, 0.4f);
             onSolved.Invoke();

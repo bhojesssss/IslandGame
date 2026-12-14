@@ -68,6 +68,7 @@ public class PlayerCombat : MonoBehaviour
         useSecondSwing = !useSecondSwing;
         nextActionTime = Time.time + attackCooldown;
         actionEndsAt = Time.time + Mathf.Min(length, attackCooldown);
+        GameAudio.Play(Sfx.SwordSwing);
 
         yield return new WaitForSeconds(attackHitDelay);
         if (player.IsDead) yield break;
@@ -80,6 +81,7 @@ public class PlayerCombat : MonoBehaviour
             if (target == null || !target.IsHostileTo(Team.Player) || !hitThisSwing.Add(target)) continue;
             target.TakeDamage(player.Stats.Damage, player.Center);
         }
+        if (hitThisSwing.Count > 0) GameAudio.Play(Sfx.SwordHit);
     }
 
     void TryArrowSkill()
@@ -88,6 +90,7 @@ public class PlayerCombat : MonoBehaviour
         if (!player.Mana.TrySpend(skillManaCost))
         {
             GameUI.Instance?.ShowToast("Mana tidak cukup!");
+            GameAudio.Play(Sfx.Error);
             nextActionTime = Time.time + 0.3f;
             return;
         }
@@ -104,6 +107,7 @@ public class PlayerCombat : MonoBehaviour
         yield return new WaitForSeconds(skillFireDelay);
         if (player.IsDead) yield break;
 
+        GameAudio.Play(Sfx.ArrowShoot);
         float damage = player.Stats.Damage * skillDamageMultiplier;
         for (int i = 0; i < arrowCount; i++)
         {

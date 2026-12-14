@@ -17,7 +17,7 @@ static class ClueTexts
 
     public const string RuneTitle = "Prasasti Rune";
     public const string Rune =
-        "Empat pilar rune menjaga gerbang hutan terlarang di utara.\n" +
+        "Empat pilar rune menjaga gerbang kuil batu di utara.\n" +
         "Sentuhlah mereka mengikuti perjalanan sang mentari:\n\n" +
         "<i>Lahir di <b>Timur</b>,\n" +
         "menghangatkan bumi di <b>Selatan</b>,\n" +

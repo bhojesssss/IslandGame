@@ -18,8 +18,14 @@ public class GameUI : MonoBehaviour
     [SerializeField] TMP_Text manaText;
     [SerializeField] TMP_Text goldText;
     [SerializeField] TMP_Text crystalText;
-    [SerializeField] TMP_Text healthPotionText;
-    [SerializeField] TMP_Text manaPotionText;
+    [Tooltip("Crystal segments left to right; segment i shows its full sprite once i+1 crystals are found.")]
+    [SerializeField] UnityEngine.UI.Image[] crystalSegments;
+    [SerializeField] Sprite[] crystalEmptySprites;
+    [SerializeField] Sprite[] crystalFullSprites;
+    [SerializeField] UnityEngine.UI.Image healthPotionPips;
+    [SerializeField] UnityEngine.UI.Image manaPotionPips;
+    [Tooltip("Pip bar by potion count: element 0 = no pips ... element 5 = five pips.")]
+    [SerializeField] Sprite[] pipSprites;
     [SerializeField] TMP_Text objectiveText;
 
     [Header("Prompt & toast")]
@@ -119,13 +125,18 @@ public class GameUI : MonoBehaviour
         int required = GameManager.Instance != null ? GameManager.Instance.RequiredCrystals : 3;
         goldText.text = inventory.Gold.ToString();
         crystalText.text = $"{inventory.Crystals} / {required}";
-        healthPotionText.text = $"x{inventory.HealthPotions}";
-        manaPotionText.text = $"x{inventory.ManaPotions}";
+        for (int i = 0; i < crystalSegments.Length; i++)
+            crystalSegments[i].sprite = i < inventory.Crystals ? crystalFullSprites[i] : crystalEmptySprites[i];
+        SetPips(healthPotionPips, inventory.HealthPotions);
+        SetPips(manaPotionPips, inventory.ManaPotions);
         objectiveText.text = inventory.Crystals >= required
             ? "Tujuan: Masuki portal kuno di utara pulau!"
             : $"Tujuan: Temukan kristal ({inventory.Crystals}/{required}) untuk menyalakan portal";
         if (upgradePanel != null && upgradePanel.activeSelf) RefreshUpgrades();
     }
+
+    void SetPips(UnityEngine.UI.Image pips, int count) =>
+        pips.sprite = pipSprites[Mathf.Clamp(count, 0, pipSprites.Length - 1)];
 
     public void SetPrompt(string action)
     {
@@ -157,6 +168,7 @@ public class GameUI : MonoBehaviour
     {
         RefreshUpgrades();
         upgradePanel.SetActive(true);
+        GameAudio.Play(Sfx.UiOpen);
         Select(upgradeFirstSelected);
         GameManager.Instance?.OpenDialog();
     }

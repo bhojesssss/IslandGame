@@ -40,6 +40,7 @@ public class Projectile : MonoBehaviour
             if (!target.IsHostileTo(owner)) return; // flies through friends
             target.TakeDamage(damage, (Vector2)transform.position - direction);
         }
+        GameAudio.Play(Sfx.ArrowHit, transform.position);
         spent = true;
         Destroy(gameObject);
     }

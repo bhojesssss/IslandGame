@@ -17,6 +17,8 @@ using UnityEngine.Tilemaps;
 ///   # forest (blocked)        T tree       b bush        r rock
 ///   P player     U upgrade shrine          O portal      L lantern      k well     g gravestone
 ///   A B C D clues             6 7 8 9 rune pillars (N E S W)          G vault gate
+///   W vault wall (top and sides of the raised stone vault)   F vault wall face (2 rows, south side)
+///   S vault stairs (one 2x3 block of S cuts through the wall face)
 ///   1 2 3 crystal chests      $ gold chest
 ///   o orc        d demon      m blood monster            h / n health / mana potion
 ///   x crate/barrel            p pot (both breakable)
@@ -86,7 +88,7 @@ static class IslandBuilder
             char c = At(x, y);
             if (TerrainChars.Contains(c)) ground[x, y] = c;
             else if ("#Tbr".Contains(c)) ground[x, y] = '.';
-            else if (c == 'G') ground[x, y] = '=';
+            else if ("GWFS".Contains(c)) ground[x, y] = '=';
             else
             {
                 // Objects stand on whatever ground most of their neighbours have.
@@ -146,15 +148,20 @@ static class IslandBuilder
         var stone = CreateTilemap(grid, "Stone", -7, false);
         var blockers = CreateTilemap(grid, "Blockers", -6, true);
         blockers.GetComponent<TilemapRenderer>().enabled = false;
+        // Vault walls: drawn above the ground, below characters. They collide using the Cainos sprite shapes.
+        var walls = CreateTilemap(grid, "Walls", -5, true);
 
         var grassTiles = LoadPaletteTiles($"{CainosRoot}/Tile Palette/TP Grass");
         var stoneTiles = LoadPaletteTiles($"{CainosRoot}/Tile Palette/TP Stone Ground");
+        var wallTiles = LoadPaletteTiles($"{CainosRoot}/Tile Palette/TP Wall");
         TileBase GrassTile(int x, int y, bool flowers)
         {
             int index = (3 - (y & 3)) * 4 + (x & 3); // the 4x4 grass block tiles seamlessly
             return grassTiles[flowers ? $"TX Tileset Grass Flower {index}" : $"TX Tileset Grass {index}"];
         }
         TileBase StoneTile(int index) => stoneTiles[$"TX Tileset Stone Ground_{index}"];
+        TileBase WallTile(int index) => wallTiles[$"TX Tileset Wall_{index}"];
+        var vault = VaultBounds();
 
         for (int y = 0; y < height; y++)
         for (int x = 0; x < width; x++)
@@ -175,9 +182,13 @@ static class IslandBuilder
             }
 
             grass.SetTile(pos, GrassTile(x, y, g == ','));
-            if (g == '=') stone.SetTile(pos, StoneTile(PlazaIndex(x, y)));
+            char c = At(x, y);
+            // The raised vault floor is one plain slab; its edges come from the wall tiles on top.
+            if (g == '=') stone.SetTile(pos, StoneTile(vault.Contains(new Vector2Int(x, y)) ? 9 : PlazaIndex(x, y)));
             if (g == '_') stone.SetTile(pos, StoneTile(PathIndex(x, y)));
-            if (At(x, y) == '#') blockers.SetTile(pos, art.BlockerTile);
+            if (c == 'W') walls.SetTile(pos, WallTile(VaultWallIndex(vault, x, y)));
+            if (c == 'F') walls.SetTile(pos, WallTile(VaultFaceIndex(vault, x, y)));
+            if (c == '#' || c == 'F') blockers.SetTile(pos, art.BlockerTile);
         }
 
         // A ring of water outside the map so the camera never shows empty space.
@@ -185,6 +196,50 @@ static class IslandBuilder
         for (int x = -16; x < width + 16; x++)
             if (x < 0 || y < 0 || x >= width || y >= height)
                 water.SetTile(new Vector3Int(x, y, 0), art.WaterTiles[0]);
+
+        // Build the collider shapes now so they are saved with the scene. A CompositeCollider2D only rebuilds when
+        // its tilemap changes, so without this the saved water, forest and walls had no collision at all.
+        foreach (var tilemap in grid.GetComponentsInChildren<Tilemap>())
+        {
+            if (!tilemap.TryGetComponent(out TilemapCollider2D tileCollider)) continue;
+            tileCollider.ProcessTilemapChanges();
+            if (tilemap.TryGetComponent(out CompositeCollider2D composite)) composite.GenerateGeometry();
+        }
+    }
+
+    /// <summary>Cells of the raised vault: its W walls and everything inside them. Empty when the map has no vault.</summary>
+    static RectInt VaultBounds()
+    {
+        int minX = int.MaxValue, minY = int.MaxValue, maxX = int.MinValue, maxY = int.MinValue;
+        for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++)
+        {
+            if (At(x, y) != 'W') continue;
+            minX = Mathf.Min(minX, x);
+            minY = Mathf.Min(minY, y);
+            maxX = Mathf.Max(maxX, x);
+            maxY = Mathf.Max(maxY, y);
+        }
+        return minX == int.MaxValue ? new RectInt() : new RectInt(minX, minY, maxX - minX + 1, maxY - minY + 1);
+    }
+
+    /// <summary>Wall top and sides of the vault: the "raised floor" block at the top-left of the Cainos wall sheet.</summary>
+    static int VaultWallIndex(RectInt vault, int x, int y)
+    {
+        bool left = x == vault.xMin, right = x == vault.xMax - 1;
+        if (y == vault.yMax - 1) return left ? 0 : right ? 2 : 1;
+        return left ? 8 : 9;
+    }
+
+    /// <summary>Two rows of brick face under the vault. Cells beside the stairs use the same pieces as the Cainos demo.</summary>
+    static int VaultFaceIndex(RectInt vault, int x, int y)
+    {
+        bool top = y == vault.yMin - 1;
+        if (x == vault.xMin) return top ? 15 : 23;
+        if (x == vault.xMax - 1) return top ? 17 : 25;
+        if (At(x + 1, y) == 'S') return top ? 16 : 33;
+        if (At(x - 1, y) == 'S') return top ? 4 : 11;
+        return top ? 16 : 24;
     }
 
     /// <summary>9-slice tile for stone plazas (3x3 slab at the top-left of the Stone Ground sheet).</summary>
@@ -316,6 +371,7 @@ static class IslandBuilder
             case 'U': return MakeShrine(world, x, y);
             case 'O': return MakePortal(world, x, y);
             case 'G': return MakeGate(world, x, y);
+            case 'S': return MakeStairs(world, x, y);
             case '6': return MakeRune(world, x, y, "Utara", "Props/PF Props - Rune Pillar X3");
             case '7': return MakeRune(world, x, y, "Timur", "Props/PF Props - Rune Pillar X2");
             case '8': return MakeRune(world, x, y, "Selatan", "Props/PF Props - Rune Pillar X3");
@@ -450,6 +506,32 @@ static class IslandBuilder
         return root;
     }
 
+    /// <summary>
+    /// Cainos stone stairs (2 wide, 3 tall) up to the vault, placed once for the top-left S cell of the block.
+    /// The island uses a single physics layer and only draws the height, so the stairs' layer-switching trigger is
+    /// removed and the stairs are drawn with the walls, under every character.
+    /// </summary>
+    static GameObject MakeStairs(World world, int x, int y)
+    {
+        if (At(x - 1, y) == 'S' || At(x, y + 1) == 'S') return null;
+        var go = Spawn(Cainos("Props/PF Struct - Stairs S 01 M"), world.Props, new Vector3(x + 1f, y + 1f, 0f));
+        go.name = "VaultStairs";
+        PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+        foreach (var trigger in go.GetComponentsInChildren<Cainos.PixelArtTopDown_Basic.StairsLayerTrigger>(true))
+        {
+            foreach (var col in trigger.GetComponents<Collider2D>())
+                if (col.isTrigger) Object.DestroyImmediate(col);
+            if (trigger.gameObject == go) Object.DestroyImmediate(trigger);
+            else Object.DestroyImmediate(trigger.gameObject);
+        }
+        foreach (var sr in go.GetComponentsInChildren<SpriteRenderer>(true))
+        {
+            sr.sortingLayerName = "Default";
+            sr.sortingOrder = -4;
+        }
+        return go;
+    }
+
     static GameObject MakeRune(World world, int x, int y, string runeName, string prefab)
     {
         var go = Spawn(Cainos(prefab), world.Interactables, Cell(x, y, 0.2f));
@@ -554,7 +636,7 @@ static class IslandBuilder
         var texture = PixelArt.Minimap(width, height, (x, y) =>
         {
             char c = At(x, y);
-            if (c == '#' || c == 'T') return c;
+            if ("#TWFS".Contains(c)) return c;
             char g = ground[x, y];
             if (g == '~' && (Ground(x + 1, y) != '~' || Ground(x - 1, y) != '~' || Ground(x, y + 1) != '~' || Ground(x, y - 1) != '~'))
                 return '*';

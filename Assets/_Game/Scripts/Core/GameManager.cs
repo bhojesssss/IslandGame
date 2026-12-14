@@ -58,6 +58,7 @@ public class GameManager : MonoBehaviour
         if (Current != State.Playing) return;
         Current = State.Paused;
         Time.timeScale = 0f;
+        GameAudio.Play(Sfx.UiOpen);
         GameUI.Instance?.ShowPause(true);
     }
 
@@ -92,6 +93,7 @@ public class GameManager : MonoBehaviour
     {
         if (Current is State.GameOver or State.Victory) return;
         Current = State.GameOver;
+        GameAudio.PlayJingle("jingle_gameover");
         GameUI.Instance?.ShowGameOver();
     }
 
@@ -100,6 +102,7 @@ public class GameManager : MonoBehaviour
         if (Current is State.GameOver or State.Victory) return;
         Current = State.Victory;
         Time.timeScale = 0f;
+        GameAudio.PlayJingle("jingle_victory");
         GameUI.Instance?.ShowVictory();
     }
 

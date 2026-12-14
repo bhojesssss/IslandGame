@@ -85,6 +85,7 @@ public class TreasureChest : Interactable
         if (locked)
         {
             GameUI.Instance?.ShowToast(lockedMessage);
+            GameAudio.Play(Sfx.Error);
             return;
         }
         Open(player);
@@ -98,6 +99,7 @@ public class TreasureChest : Interactable
         if (chestCollider != null) chestCollider.enabled = true;
         if (sparkle != null) sparkle.SetActive(!locked);
         CameraFollow.Shake(0.08f, 0.2f);
+        GameAudio.Play(Sfx.Dig);
         GameUI.Instance?.ShowToast("Kamu menggali dan menemukan sebuah peti!");
     }
 
@@ -106,6 +108,8 @@ public class TreasureChest : Interactable
         opened = true;
         if (openSprite != null) chestRenderer.sprite = openSprite;
         if (sparkle != null) sparkle.SetActive(false);
+        GameAudio.Play(Sfx.ChestOpen);
+        GameAudio.Play(content == Content.Gold ? Sfx.Coin : Sfx.Crystal);
 
         Vector2 popupPosition = (Vector2)transform.position + Vector2.up * 1f;
         if (content == Content.Gold)

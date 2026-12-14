@@ -88,7 +88,24 @@ static class AssetsBuilder
         public Sprite[] Water;
         public Tile[] WaterTiles;
         public Tile SandTile, BlockerTile;
+        /// <summary>UI bars sheet (Assets/06.png), by slice number: 06_21 -> Bars[21].</summary>
+        public Dictionary<int, Sprite> Bars = new();
+
+        public Sprite Bar(int index)
+        {
+            if (Bars.TryGetValue(index, out var sprite)) return sprite;
+            Debug.LogError($"[Builder] Sprite 06_{index} not found in {BarsSheet}");
+            return null;
+        }
     }
+
+    /// <summary>UI bars sheet (HP, MP, pips, segments). Already sliced into sprites named 06_0 .. 06_127.</summary>
+    public const string BarsSheet = "Assets/06.png";
+
+    static Dictionary<int, Sprite> LoadBars() =>
+        AssetDatabase.LoadAllAssetsAtPath(BarsSheet).OfType<Sprite>()
+            .Where(s => s.name.StartsWith("06_") && int.TryParse(s.name.Substring(3), out _))
+            .ToDictionary(s => int.Parse(s.name.Substring(3)));
 
     public static Art BuildArt()
     {
@@ -135,6 +152,10 @@ static class AssetsBuilder
         BuilderUtil.ConfigurePixelTexture(arrowPath, 24, SpriteImportMode.Single, center);
         art.Arrow = AssetDatabase.LoadAssetAtPath<Sprite>(arrowPath);
 
+        // UI bars: crisp pixels, keep the existing slices.
+        BuilderUtil.ConfigurePixelTexture(BarsSheet, 100, SpriteImportMode.Multiple);
+        art.Bars = LoadBars();
+
         AssetDatabase.SaveAssets();
         return art;
     }
@@ -153,6 +174,7 @@ static class AssetsBuilder
             Water = BuilderUtil.LoadSprites($"{Generated}/Water.png"),
             SandTile = AssetDatabase.LoadAssetAtPath<Tile>($"{Tiles}/Sand.asset"),
             BlockerTile = AssetDatabase.LoadAssetAtPath<Tile>($"{Tiles}/Blocker.asset"),
+            Bars = LoadBars(),
         };
         art.WaterTiles = Enumerable.Range(0, 16).Select(i => AssetDatabase.LoadAssetAtPath<Tile>($"{Tiles}/Water_{i:00}.asset")).ToArray();
         return art;
@@ -389,21 +411,38 @@ static class AssetsBuilder
             BuilderUtil.Set(loot, "manaPotionPrefab", set.ManaPotion.GetComponent<Potion>());
             BuilderUtil.Set(loot, "potionChance", potionChance);
 
-            // Health bar above the head.
-            float barY = def.CenterOffset * scale * 2f + 0.25f;
+            // Health bar above the head: the maroon bar of the UI sheet (06_31 full over 06_35 empty) on a small
+            // world-space canvas, so the fill can shrink smoothly. 1 sprite pixel = 1/45 unit = 2 screen pixels.
+            float barY = def.CenterOffset * scale * 2f + 0.3f;
             var bar = BuilderUtil.Child(root, "HealthBar", new Vector3(0f, barY, 0f));
-            var bg = BuilderUtil.Child(bar, "Background");
-            var bgSr = BuilderUtil.AddSprite(bg, art.White, 20, "Layer 3");
-            bgSr.color = new Color(0.1f, 0.05f, 0.05f, 0.85f);
-            bg.transform.localScale = new Vector3(0.86f, 0.14f, 1f);
-            var fill = BuilderUtil.Child(bar, "Fill");
-            var fillSr = BuilderUtil.AddSprite(fill, art.White, 21, "Layer 3");
-            fillSr.color = new Color(0.9f, 0.2f, 0.2f);
-            fill.transform.localScale = new Vector3(0.8f, 0.08f, 1f);
+            var barCanvas = bar.AddComponent<Canvas>();
+            barCanvas.renderMode = RenderMode.WorldSpace;
+            barCanvas.sortingLayerName = "Layer 3";
+            barCanvas.sortingOrder = 20;
+            var barRect = bar.GetComponent<RectTransform>();
+            barRect.sizeDelta = new Vector2(44f, 9f);
+            barRect.localScale = Vector3.one / 45f;
+            UnityEngine.UI.Image BarImage(string imageName, Sprite sprite)
+            {
+                var go = new GameObject(imageName, typeof(RectTransform));
+                go.transform.SetParent(bar.transform, false);
+                var rt = (RectTransform)go.transform;
+                rt.anchorMin = Vector2.zero;
+                rt.anchorMax = Vector2.one;
+                rt.offsetMin = rt.offsetMax = Vector2.zero;
+                var image = go.AddComponent<UnityEngine.UI.Image>();
+                image.sprite = sprite;
+                image.raycastTarget = false;
+                return image;
+            }
+            BarImage("Background", art.Bar(35));
+            var fill = BarImage("Fill", art.Bar(31));
+            fill.type = UnityEngine.UI.Image.Type.Filled;
+            fill.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal;
             var hb = bar.AddComponent<WorldHealthBar>();
             BuilderUtil.Set(hb, "health", health);
-            BuilderUtil.Set(hb, "background", bgSr);
-            BuilderUtil.Set(hb, "fill", fillSr);
+            BuilderUtil.Set(hb, "visual", barCanvas);
+            BuilderUtil.Set(hb, "fill", fill);
 
             return SavePrefab(root, $"{Prefabs}/Characters/{name}.prefab");
         }
@@ -416,6 +455,7 @@ static class AssetsBuilder
             BuilderUtil.Set(ai, "attackRange", 0.85f);
             BuilderUtil.Set(ai, "attackDamage", 10f);
             BuilderUtil.Set(ai, "attackCooldown", 1.3f);
+            BuilderUtil.Set(ai, "voicePitch", 1f);
         }, new Vector2Int(3, 8), 0.25f);
 
         set.Demon = MakeEnemy("Demon", Demon, 30f, 0.22f, 1f, 1f, ai =>
@@ -427,6 +467,7 @@ static class AssetsBuilder
             BuilderUtil.Set(ai, "attackRange", 0.85f);
             BuilderUtil.Set(ai, "attackDamage", 12f);
             BuilderUtil.Set(ai, "attackCooldown", 1.1f);
+            BuilderUtil.Set(ai, "voicePitch", 1.3f); // small and quick: higher growl
             BuilderUtil.Set(ai, "attackWindup", 0.3f);
         }, new Vector2Int(4, 10), 0.3f);
 
@@ -439,6 +480,7 @@ static class AssetsBuilder
             BuilderUtil.Set(ai, "attackRange", 1.1f);
             BuilderUtil.Set(ai, "attackDamage", 18f);
             BuilderUtil.Set(ai, "attackCooldown", 1.6f);
+            BuilderUtil.Set(ai, "voicePitch", 0.7f); // big monster: deep growl
             BuilderUtil.Set(ai, "attackWindup", 0.45f);
             BuilderUtil.Set(ai, "knockbackSpeed", 2f);
         }, new Vector2Int(15, 25), 0.7f);

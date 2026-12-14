@@ -39,6 +39,10 @@ public class EnemyAI : MonoBehaviour
     [SerializeField] float knockbackSpeed = 5f;
     [SerializeField] float stunTime = 0.25f;
 
+    [Header("Sound")]
+    [Tooltip("Pitch of this enemy's growls: below 1 for big monsters, above 1 for small quick ones.")]
+    [SerializeField] float voicePitch = 1f;
+
     public event Action<EnemyAI> Killed;
     public bool IsDead => state == State.Dead;
 
@@ -142,6 +146,7 @@ public class EnemyAI : MonoBehaviour
         nextAttackTime = Time.time + attackCooldown;
         body.Face(player.Center.x - Center.x);
         body.PlayAction(UnityEngine.Random.value < 0.5f ? CharacterAnimator.Attack1 : CharacterAnimator.Attack2);
+        GameAudio.Play(Sfx.EnemyAttack, Center, voicePitch);
 
         yield return new WaitForSeconds(attackWindup);
 
@@ -164,6 +169,7 @@ public class EnemyAI : MonoBehaviour
 
         body.Flash(new Color(1f, 0.4f, 0.4f));
         if (!health.IsDead && !attacking) body.PlayAction(CharacterAnimator.Hurt);
+        if (!health.IsDead) GameAudio.Play(Sfx.EnemyHurt, Center, voicePitch);
         FloatingText.Spawn($"{amount:0}", Center + Vector2.up * 0.5f, FloatingText.EnemyDamageColor);
 
         if (state != State.Dead) state = State.Chase; // getting hit always makes it angry
@@ -176,6 +182,7 @@ public class EnemyAI : MonoBehaviour
         attacking = false;
         rb.linearVelocity = Vector2.zero;
         rb.simulated = false;
+        GameAudio.Play(Sfx.EnemyDeath, Center, voicePitch);
 
         if (GameManager.Instance != null) GameManager.Instance.EnemiesDefeated++;
         Killed?.Invoke(this);

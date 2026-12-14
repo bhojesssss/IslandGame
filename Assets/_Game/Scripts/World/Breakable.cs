@@ -23,6 +23,7 @@ public class Breakable : MonoBehaviour
 
     void Break()
     {
+        GameAudio.Play(Sfx.Break, transform.position);
         if (TryGetComponent(out LootDropper loot)) loot.Drop();
         if (debrisSprite != null) SpawnDebris();
         Destroy(gameObject);

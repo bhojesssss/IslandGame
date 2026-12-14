@@ -34,6 +34,7 @@ public class ClueNote : Interactable
     public override void Interact(PlayerController player)
     {
         GameUI.Instance?.ShowClue(title, body);
+        GameAudio.Play(Sfx.Paper);
         if (read) return;
 
         read = true;

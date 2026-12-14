@@ -176,44 +176,72 @@ static class UIBuilder
         var ui = canvas.AddComponent<GameUI>();
 
         // ---------- Status panel (top-left) ----------
-        var status = Rect(canvas, "StatusPanel", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -24f), new Vector2(470f, 168f));
+        // Bars, pips and crystal segments come from the UI sheet Assets/06.png (sprite numbers 06_N below),
+        // drawn at a whole-pixel scale so the pixel art stays crisp.
+        var status = Rect(canvas, "StatusPanel", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -24f), new Vector2(470f, 282f));
         Image(status.gameObject, HudColor, Rounded);
+        var topLeft = new Vector2(0f, 1f);
+        var middleLeft = new Vector2(0f, 0.5f);
 
-        (UnityEngine.UI.Image fill, TextMeshProUGUI text) Bar(string label, float y, Color color)
+        UnityEngine.UI.Image Sheet(GameObject parent, string name, Sprite sprite, Vector2 position, float pixelScale, Vector2 pivot)
         {
-            var labelRt = Rect(status.gameObject, label + "Label", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, y), new Vector2(60f, 30f));
-            Text(labelRt, label, 24, color, TextAlignmentOptions.Left, FontStyles.Bold);
-            var bg = Rect(status.gameObject, label + "Bar", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(76f, y), new Vector2(376f, 30f));
-            Image(bg.gameObject, new Color(0f, 0f, 0f, 0.6f), Rounded);
-            var fillRt = Stretch(bg.gameObject, "Fill", new Vector2(3f, 3f), new Vector2(-3f, -3f));
-            var fill = Image(fillRt.gameObject, color);
-            fill.sprite = art.White;
+            var rt = Rect(parent, name, topLeft, pivot, position, sprite.rect.size * pixelScale);
+            var image = rt.gameObject.AddComponent<UnityEngine.UI.Image>();
+            image.sprite = sprite;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        // Slanted bar: empty frame with the full bar on top, cut horizontally by fillAmount (44x9 sprite at 8x).
+        (UnityEngine.UI.Image fill, TextMeshProUGUI text) Bar(string label, float y, Color color, int fullSprite, int emptySprite)
+        {
+            var labelRt = Rect(status.gameObject, label + "Label", topLeft, topLeft, new Vector2(16f, y), new Vector2(60f, 72f));
+            Text(labelRt, label, 26, color, TextAlignmentOptions.Left, FontStyles.Bold);
+            var frame = Sheet(status.gameObject, label + "Bar", art.Bar(emptySprite), new Vector2(76f, y), 8f, topLeft);
+            var fillRt = Stretch(frame.gameObject, "Fill");
+            var fill = fillRt.gameObject.AddComponent<UnityEngine.UI.Image>();
+            fill.sprite = art.Bar(fullSprite);
+            fill.raycastTarget = false;
             fill.type = UnityEngine.UI.Image.Type.Filled;
             fill.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal;
-            var textRt = Stretch(bg.gameObject, "Value");
-            var text = Text(textRt, "100 / 100", 20, Color.white, TextAlignmentOptions.Center, FontStyles.Bold);
-            text.outlineWidth = 0.2f;
+            var text = Text(Stretch(frame.gameObject, "Value"), "100 / 100", 22, Color.white, TextAlignmentOptions.Center, FontStyles.Bold);
+            text.outlineWidth = 0.25f;
             return (fill, text);
         }
-        var hp = Bar("HP", -16f, new Color(0.86f, 0.24f, 0.24f));
-        var mp = Bar("MP", -54f, new Color(0.25f, 0.5f, 0.95f));
+        var hp = Bar("HP", -12f, new Color(1f, 0.55f, 0.42f), 21, 25); // red-orange bar
+        var mp = Bar("MP", -92f, new Color(0.45f, 0.85f, 1f), 6, 10);  // cyan bar
 
-        TextMeshProUGUI Counter(string name, Sprite icon, float x, string key)
+        // Gold: coin + number.
+        Icon(status.gameObject, "GoldIcon", art.Coin, topLeft, new Vector2(16f, -190f), 40f);
+        var goldText = Text(Rect(status.gameObject, "GoldText", topLeft, middleLeft, new Vector2(60f, -190f), new Vector2(100f, 36f)),
+            "0", 26, Color.white, TextAlignmentOptions.Left, FontStyles.Bold);
+
+        // Crystals: three silver segments (06_105-107 empty, 06_108-110 found) + count.
+        Icon(status.gameObject, "CrystalIcon", art.Crystal, topLeft, new Vector2(180f, -190f), 40f);
+        var crystalEmpty = new[] { art.Bar(105), art.Bar(106), art.Bar(107) };
+        var crystalFull = new[] { art.Bar(108), art.Bar(109), art.Bar(110) };
+        var crystalSegments = new UnityEngine.UI.Image[3];
+        float segmentX = 226f;
+        for (int i = 0; i < 3; i++)
         {
-            Icon(status.gameObject, name + "Icon", icon, new Vector2(0f, 1f), new Vector2(x, -122f), 40f);
-            var rt = Rect(status.gameObject, name + "Text", new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(x + 44f, -122f), new Vector2(80f, 36f));
-            var text = Text(rt, "0", 26, Color.white, TextAlignmentOptions.Left, FontStyles.Bold);
-            if (key != null)
-            {
-                var keyRt = Rect(status.gameObject, name + "Key", new Vector2(0f, 1f), new Vector2(0.5f, 1f), new Vector2(x + 20f, -146f), new Vector2(40f, 20f));
-                Text(keyRt, key, 16, Muted, TextAlignmentOptions.Center);
-            }
-            return text;
+            crystalSegments[i] = Sheet(status.gameObject, "CrystalSegment" + i, crystalEmpty[i], new Vector2(segmentX, -190f), 3f, middleLeft);
+            segmentX += crystalEmpty[i].rect.width * 3f;
         }
-        var goldText = Counter("Gold", art.Coin, 18f, null);
-        var crystalText = Counter("Crystal", art.Crystal, 130f, null);
-        var healthPotionText = Counter("HealthPotion", art.HealthPotion, 268f, "[1]");
-        var manaPotionText = Counter("ManaPotion", art.ManaPotion, 368f, "[2]");
+        var crystalText = Text(Rect(status.gameObject, "CrystalText", topLeft, middleLeft, new Vector2(segmentX + 10f, -190f), new Vector2(80f, 36f)),
+            "0 / 3", 22, Muted, TextAlignmentOptions.Left, FontStyles.Bold);
+
+        // Potions (max 5 each): five-pip bar, 06_0 = five pips ... 06_5 = none.
+        var pipSprites = Enumerable.Range(0, 6).Select(count => art.Bar(5 - count)).ToArray();
+        UnityEngine.UI.Image PotionPips(string name, Sprite icon, float x, string key)
+        {
+            Icon(status.gameObject, name + "Icon", icon, topLeft, new Vector2(x, -240f), 40f);
+            var pips = Sheet(status.gameObject, name + "Pips", pipSprites[0], new Vector2(x + 44f, -240f), 3f, middleLeft);
+            var keyRt = Rect(status.gameObject, name + "Key", topLeft, middleLeft, new Vector2(x + 146f, -240f), new Vector2(44f, 30f));
+            Text(keyRt, key, 18, Muted, TextAlignmentOptions.Left);
+            return pips;
+        }
+        var healthPotionPips = PotionPips("HealthPotion", art.HealthPotion, 16f, "[1]");
+        var manaPotionPips = PotionPips("ManaPotion", art.ManaPotion, 240f, "[2]");
 
         // ---------- Objective, toast, prompt, controls ----------
         var objective = Rect(canvas, "Objective", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(900f, 48f));
@@ -343,8 +371,12 @@ static class UIBuilder
         BuilderUtil.Set(ui, "manaText", mp.text);
         BuilderUtil.Set(ui, "goldText", goldText);
         BuilderUtil.Set(ui, "crystalText", crystalText);
-        BuilderUtil.Set(ui, "healthPotionText", healthPotionText);
-        BuilderUtil.Set(ui, "manaPotionText", manaPotionText);
+        BuilderUtil.Set(ui, "crystalSegments", crystalSegments);
+        BuilderUtil.Set(ui, "crystalEmptySprites", crystalEmpty);
+        BuilderUtil.Set(ui, "crystalFullSprites", crystalFull);
+        BuilderUtil.Set(ui, "healthPotionPips", healthPotionPips);
+        BuilderUtil.Set(ui, "manaPotionPips", manaPotionPips);
+        BuilderUtil.Set(ui, "pipSprites", pipSprites);
         BuilderUtil.Set(ui, "objectiveText", objectiveText);
         BuilderUtil.Set(ui, "promptRoot", prompt.gameObject);
         BuilderUtil.Set(ui, "promptText", promptText);

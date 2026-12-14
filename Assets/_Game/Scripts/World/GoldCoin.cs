@@ -6,6 +6,7 @@ public class GoldCoin : Consumable
     protected override void OnCollected(PlayerController player)
     {
         player.Inventory.AddGold(amount);
+        GameAudio.Play(Sfx.Coin);
         FloatingText.Spawn($"+{amount} Emas", transform.position, FloatingText.GoldColor, 3f);
     }
 }

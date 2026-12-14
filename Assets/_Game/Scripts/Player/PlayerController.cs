@@ -100,7 +100,11 @@ public class PlayerController : MonoBehaviour
         knockbackUntil = Time.time + knockbackTime;
 
         body.Flash(new Color(1f, 0.35f, 0.35f));
-        if (!Health.IsDead) body.PlayAction(CharacterAnimator.Hurt);
+        if (!Health.IsDead)
+        {
+            body.PlayAction(CharacterAnimator.Hurt);
+            GameAudio.Play(Sfx.PlayerHurt);
+        }
         FloatingText.Spawn($"-{amount:0}", Center + Vector2.up * 0.5f, FloatingText.DamageColor);
         CameraFollow.Shake(0.12f, 0.15f);
     }
@@ -108,6 +112,7 @@ public class PlayerController : MonoBehaviour
     void OnDied()
     {
         body.Die();
+        GameAudio.Play(Sfx.PlayerDeath);
         rb.linearVelocity = Vector2.zero;
         GameUI.Instance?.SetPrompt(null);
         Invoke(nameof(TriggerGameOver), gameOverDelay);

@@ -47,6 +47,7 @@ public class Portal : Interactable
         if (active || Collected < Required) return;
         active = true;
         if (activeVisual != null) activeVisual.SetActive(true);
+        GameAudio.Play(Sfx.PortalOn);
         GameUI.Instance?.ShowToast("Portal kuno telah menyala! Kembalilah ke altar di utara.");
     }
 
@@ -55,6 +56,7 @@ public class Portal : Interactable
         if (!active)
         {
             GameUI.Instance?.ShowToast($"Portal ini butuh {Required} kristal untuk menyala. Kamu baru punya {Collected}.");
+            GameAudio.Play(Sfx.Error);
             return;
         }
         GameManager.Instance?.Victory();

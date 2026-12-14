@@ -15,6 +15,7 @@ public class Gate : MonoBehaviour
         if (IsOpen) return;
         IsOpen = true;
         Apply();
+        GameAudio.Play(Sfx.GateOpen, transform.position);
     }
 
     void Apply()

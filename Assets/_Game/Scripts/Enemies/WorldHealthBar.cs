@@ -4,9 +4,10 @@ using UnityEngine;
 public class WorldHealthBar : MonoBehaviour
 {
     [SerializeField] Health health;
-    [SerializeField] SpriteRenderer background;
-    [SerializeField] SpriteRenderer fill;
-    [SerializeField] float width = 0.8f;
+    [Tooltip("World-space canvas of the bar, disabled while the bar is hidden.")]
+    [SerializeField] Canvas visual;
+    [Tooltip("Full bar drawn over the empty frame (Image type Filled, horizontal).")]
+    [SerializeField] UnityEngine.UI.Image fill;
     [SerializeField] float showTime = 3f;
 
     float hideAt;
@@ -25,17 +26,13 @@ public class WorldHealthBar : MonoBehaviour
     void OnChanged()
     {
         hideAt = Time.time + showTime;
-        float n = health.Normalized;
-        fill.transform.localScale = new Vector3(width * n, fill.transform.localScale.y, 1f);
-        fill.transform.localPosition = new Vector3(-width * 0.5f + width * n * 0.5f, 0f, 0f);
+        fill.fillAmount = health.Normalized;
     }
 
     void Update() => SetVisible(Time.time < hideAt && !health.IsDead);
 
     void SetVisible(bool visible)
     {
-        if (background.enabled == visible) return;
-        background.enabled = visible;
-        fill.enabled = visible;
+        if (visual.enabled != visible) visual.enabled = visible;
     }
 }
