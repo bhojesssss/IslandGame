@@ -86,6 +86,9 @@ public class PlayerController : MonoBehaviour
         rb.linearVelocity = moveInput * speed;
     }
 
+    /// <summary>Moves the player instantly (loading a save).</summary>
+    public void Teleport(Vector2 position) => transform.position = rb.position = position;
+
     void ApplyStats()
     {
         Health.SetMax(Stats.MaxHealth);

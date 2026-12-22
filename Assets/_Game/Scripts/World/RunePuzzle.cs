@@ -54,6 +54,13 @@ public class RunePuzzle : MonoBehaviour
         }
     }
 
+    /// <summary>Marks the puzzle as solved without firing onSolved (loading a save).</summary>
+    public void RestoreSolved()
+    {
+        IsSolved = true;
+        foreach (var stone in correctOrder) stone.SetLit(true);
+    }
+
     IEnumerator ResetAfterDelay()
     {
         resetting = true;

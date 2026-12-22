@@ -15,6 +15,7 @@ public static class PulauKristalMenu
     public static void BuildAssets()
     {
         var art = AssetsBuilder.BuildArt();
+        MenuArt.Build();
         foreach (var character in new[] { AssetsBuilder.Soldier, AssetsBuilder.Orc, AssetsBuilder.Demon, AssetsBuilder.BloodMonster })
             AssetsBuilder.BuildCharacter(character);
         AssetsBuilder.BuildPrefabs(art);
@@ -37,6 +38,17 @@ public static class PulauKristalMenu
         IslandBuilder.RegisterScenes();
         AssetDatabase.SaveAssets();
         Debug.Log("[Builder] Scenes done.");
+    }
+
+    [MenuItem("Tools/Pulau Kristal/4. Refresh UI only (keeps the map)")]
+    public static void RefreshUI()
+    {
+        if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+        MenuArt.Build();
+        IslandBuilder.BuildMainMenu(AssetsBuilder.LoadArt());
+        IslandBuilder.RefreshIslandUI();
+        AssetDatabase.SaveAssets();
+        Debug.Log("[Builder] UI refreshed.");
     }
 
     /// <summary>Runs every step (used from the command line).</summary>

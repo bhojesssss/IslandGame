@@ -42,6 +42,12 @@ public class PlayerMana : MonoBehaviour
         Changed?.Invoke();
     }
 
+    public void SetCurrent(float value)
+    {
+        Current = Mathf.Clamp(value, 0f, Max);
+        Changed?.Invoke();
+    }
+
     /// <summary>Changes max mana. Any increase is also added to current mana.</summary>
     public void SetMax(float value)
     {

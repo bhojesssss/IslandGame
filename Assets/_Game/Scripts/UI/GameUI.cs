@@ -5,7 +5,7 @@ using UnityEngine.EventSystems;
 
 /// <summary>
 /// Everything on screen during gameplay: HUD, interaction prompt, toast messages and all panels
-/// (clue, upgrades, pause, game over, victory).
+/// (clue, upgrades, pause, settings, game over, victory).
 /// </summary>
 public class GameUI : MonoBehaviour
 {
@@ -50,9 +50,13 @@ public class GameUI : MonoBehaviour
     [SerializeField] GameObject pausePanel;
     [SerializeField] TMP_Text journalText;
     [SerializeField] GameObject pauseFirstSelected;
+    [SerializeField] SettingsPanel settingsPanel;
+    [SerializeField] UnityEngine.UI.Button pauseLoadButton;
+    [SerializeField] TMP_Text saveStatusText;
     [SerializeField] GameObject gameOverPanel;
     [SerializeField] TMP_Text gameOverStats;
     [SerializeField] GameObject gameOverFirstSelected;
+    [SerializeField] UnityEngine.UI.Button gameOverLoadButton;
     [SerializeField] GameObject victoryPanel;
     [SerializeField] TMP_Text victoryStats;
     [SerializeField] GameObject victoryFirstSelected;
@@ -66,6 +70,7 @@ public class GameUI : MonoBehaviour
         Instance = this;
         foreach (var panel in new[] { cluePanel, upgradePanel, pausePanel, gameOverPanel, victoryPanel })
             if (panel != null) panel.SetActive(false);
+        if (settingsPanel != null) settingsPanel.gameObject.SetActive(false);
         if (promptRoot != null) promptRoot.SetActive(false);
         if (toastGroup != null) toastGroup.alpha = 0f;
     }
@@ -200,7 +205,22 @@ public class GameUI : MonoBehaviour
         foreach (var clue in ClueNote.Journal)
             sb.Append("<b><color=#FFD966>").Append(clue.Title).Append("</color></b>\n").Append(clue.Body).Append("\n\n");
         journalText.text = sb.ToString();
+        RefreshSaveStatus();
         Select(pauseFirstSelected);
+    }
+
+    void RefreshSaveStatus()
+    {
+        pauseLoadButton.interactable = SaveSystem.HasSave;
+        saveStatusText.text = SaveSystem.HasSave ? $"Terakhir disimpan: {SaveSystem.SavedAt:dd/MM HH:mm}" : "Belum ada save";
+    }
+
+    /// <summary>Closes the settings window. Returns false when it wasn't open.</summary>
+    public bool CloseSettings()
+    {
+        if (settingsPanel == null || !settingsPanel.IsOpen) return false;
+        settingsPanel.Close();
+        return true;
     }
 
     public void ShowGameOver()
@@ -208,7 +228,8 @@ public class GameUI : MonoBehaviour
         SetPrompt(null);
         gameOverStats.text = StatsSummary();
         gameOverPanel.SetActive(true);
-        Select(gameOverFirstSelected);
+        gameOverLoadButton.interactable = SaveSystem.HasSave;
+        Select(SaveSystem.HasSave ? gameOverLoadButton.gameObject : gameOverFirstSelected);
     }
 
     public void ShowVictory()
@@ -238,6 +259,16 @@ public class GameUI : MonoBehaviour
     // ---------- Button callbacks (wired in the Inspector) ----------
 
     public void OnResumeClicked() => GameManager.Instance?.Resume();
+    public void OnSettingsClicked() => settingsPanel.Open();
+    public void OnSaveClicked()
+    {
+        bool saved = GameManager.Instance.SaveGame();
+        RefreshSaveStatus();
+        saveStatusText.text = saved ? "<color=#8CE68C>Game tersimpan!</color>" : "<color=#FF7A6B>Gagal menyimpan game</color>";
+        if (!saved) GameAudio.Play(Sfx.Error);
+    }
+
+    public void OnLoadClicked() => GameManager.Instance?.LoadGame();
     public void OnRestartClicked() => GameManager.Instance?.Restart();
     public void OnMainMenuClicked() => GameManager.Instance?.LoadMainMenu();
     public void OnQuitClicked() => GameManager.Instance?.Quit();

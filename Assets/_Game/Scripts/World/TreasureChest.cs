@@ -58,6 +58,24 @@ public class TreasureChest : Interactable
         if (closedSprite != null) chestRenderer.sprite = closedSprite;
     }
 
+    public SaveData.ChestState Capture() => new() { opened = opened, locked = locked, revealed = revealed, dug = dug };
+
+    /// <summary>Puts the chest back in a saved state, without giving its content again.</summary>
+    public void Restore(SaveData.ChestState state)
+    {
+        opened = state.opened;
+        locked = state.locked;
+        revealed = state.revealed;
+        dug = state.dug;
+
+        bool visible = !buried || dug;
+        chestRenderer.enabled = visible;
+        if (chestCollider != null) chestCollider.enabled = visible;
+        if (digMark != null) digMark.SetActive(buried && revealed && !dug);
+        if (sparkle != null) sparkle.SetActive(visible && !locked && !opened);
+        if (opened && openSprite != null) chestRenderer.sprite = openSprite;
+    }
+
     /// <summary>Called by a clue: shows where the chest is buried.</summary>
     public void Reveal()
     {

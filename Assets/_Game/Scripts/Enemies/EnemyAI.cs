@@ -45,6 +45,7 @@ public class EnemyAI : MonoBehaviour
 
     public event Action<EnemyAI> Killed;
     public bool IsDead => state == State.Dead;
+    public float HealthLeft => health.Current;
 
     Rigidbody2D rb;
     Health health;
@@ -77,6 +78,13 @@ public class EnemyAI : MonoBehaviour
     {
         health.Damaged -= OnDamaged;
         health.Died -= OnDied;
+    }
+
+    /// <summary>Puts the enemy back where it was when the game was saved. Its home stays the same.</summary>
+    public void Restore(Vector2 position, float hp)
+    {
+        transform.position = rb.position = position;
+        health.SetCurrent(hp);
     }
 
     void Update()

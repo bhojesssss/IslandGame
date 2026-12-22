@@ -12,25 +12,22 @@ public class GuardGroup : MonoBehaviour
     [SerializeField] string defeatedMessage = "Para penjaga telah dikalahkan!";
     [SerializeField] UnityEvent onAllDefeated;
 
-    int remaining;
-
     public UnityEvent OnAllDefeated => onAllDefeated;
 
     void Start()
     {
         foreach (var guard in guards)
         {
-            if (guard == null) continue;
-            remaining++;
-            guard.Killed += OnGuardKilled;
+            if (guard != null) guard.Killed += OnGuardKilled;
         }
     }
 
     void OnGuardKilled(EnemyAI guard)
     {
         guard.Killed -= OnGuardKilled;
-        remaining--;
-        if (remaining > 0) return;
+        // Guards that were already dead when the game was saved are gone (null) after loading.
+        foreach (var other in guards)
+            if (other != null && !other.IsDead) return;
 
         if (!string.IsNullOrEmpty(defeatedMessage)) GameUI.Instance?.ShowToast(defeatedMessage);
         onAllDefeated.Invoke();

@@ -29,6 +29,14 @@ public class CameraFollow : MonoBehaviour
         instance.shakeUntil = Time.time + duration;
     }
 
+    /// <summary>Jumps straight to the target instead of gliding there.</summary>
+    public static void SnapToTarget()
+    {
+        if (instance == null || instance.target == null) return;
+        instance.velocity = Vector3.zero;
+        instance.transform.position = instance.Clamp(instance.DesiredPosition());
+    }
+
     void Awake()
     {
         instance = this;
@@ -37,7 +45,7 @@ public class CameraFollow : MonoBehaviour
 
     void Start()
     {
-        if (target != null) transform.position = Clamp(DesiredPosition());
+        SnapToTarget();
     }
 
     void LateUpdate()

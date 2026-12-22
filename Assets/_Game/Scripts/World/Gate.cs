@@ -18,6 +18,13 @@ public class Gate : MonoBehaviour
         GameAudio.Play(Sfx.GateOpen, transform.position);
     }
 
+    /// <summary>Opens without the sound (loading a save).</summary>
+    public void RestoreOpen()
+    {
+        IsOpen = true;
+        Apply();
+    }
+
     void Apply()
     {
         if (closedVersion != null) closedVersion.SetActive(!IsOpen);

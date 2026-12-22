@@ -49,6 +49,13 @@ public class Health : MonoBehaviour
         Changed?.Invoke();
     }
 
+    /// <summary>Sets HP directly, without counting as damage or healing (loading a save).</summary>
+    public void SetCurrent(float value)
+    {
+        Current = Mathf.Clamp(value, 0f, maxHealth);
+        Changed?.Invoke();
+    }
+
     /// <summary>Changes max HP. Any increase is also added to current HP.</summary>
     public void SetMax(float value)
     {

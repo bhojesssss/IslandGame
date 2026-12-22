@@ -22,10 +22,12 @@ public enum Sfx
 /// </summary>
 public class GameAudio : MonoBehaviour
 {
-    /// <summary>Volume of each layer (0..1). Every source multiplies through these.</summary>
-    public static float MusicVolume = 0.5f;
-    public static float AmbienceVolume = 0.55f;
-    public static float SfxVolume = 0.85f;
+    /// <summary>The mix: how loud each layer is when its slider in the settings is at 100%.</summary>
+    const float MusicMix = 0.5f, AmbienceMix = 0.55f, SfxMix = 0.85f;
+
+    static float MusicVolume => MusicMix * GameSettings.Music;
+    static float AmbienceVolume => AmbienceMix * GameSettings.Sfx;
+    static float SfxVolume => SfxMix * GameSettings.Sfx;
 
     /// <summary>Clips (one is picked at random), volume, random pitch range and the shortest gap between two plays.</summary>
     readonly struct Sound
@@ -109,6 +111,7 @@ public class GameAudio : MonoBehaviour
 
     void Awake()
     {
+        AudioListener.volume = GameSettings.OutputVolume;
         pool = new AudioSource[PoolSize];
         for (int i = 0; i < PoolSize; i++) pool[i] = NewSource(false);
         music = NewSource(true);
@@ -154,6 +157,8 @@ public class GameAudio : MonoBehaviour
 
     void Update()
     {
+        AudioListener.volume = GameSettings.OutputVolume; // master volume and mute
+
         // Music sits lower while the game is paused or reading a dialog.
         var gm = GameManager.Instance;
         bool quiet = gm != null && (gm.Current == GameManager.State.Paused || gm.Current == GameManager.State.Dialog);

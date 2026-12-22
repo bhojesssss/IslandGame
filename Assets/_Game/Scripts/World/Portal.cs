@@ -45,10 +45,16 @@ public class Portal : Interactable
     void CheckCrystals()
     {
         if (active || Collected < Required) return;
-        active = true;
-        if (activeVisual != null) activeVisual.SetActive(true);
+        RestoreActive();
         GameAudio.Play(Sfx.PortalOn);
         GameUI.Instance?.ShowToast("Portal kuno telah menyala! Kembalilah ke altar di utara.");
+    }
+
+    /// <summary>Lights the portal without the sound and message. Also used when loading a save.</summary>
+    public void RestoreActive()
+    {
+        active = true;
+        if (activeVisual != null) activeVisual.SetActive(true);
     }
 
     public override void Interact(PlayerController player)

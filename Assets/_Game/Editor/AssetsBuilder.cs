@@ -11,7 +11,7 @@ using UnityEngine.Tilemaps;
 static class AssetsBuilder
 {
     const string Cainos = "Assets/Cainos/Pixel Art Top Down - Basic";
-    const string Generated = BuilderUtil.Root + "/Art/Generated";
+    public const string Generated = BuilderUtil.Root + "/Art/Generated";
     const string Tiles = BuilderUtil.Root + "/Tiles";
     const string Animations = BuilderUtil.Root + "/Animations";
     const string Prefabs = BuilderUtil.Root + "/Prefabs";

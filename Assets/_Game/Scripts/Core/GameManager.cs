@@ -48,7 +48,10 @@ public class GameManager : MonoBehaviour
         switch (Current)
         {
             case State.Playing: Pause(); break;
-            case State.Paused: Resume(); break;
+            case State.Paused:
+                // Esc closes the settings window first, then the pause menu.
+                if (GameUI.Instance == null || !GameUI.Instance.CloseSettings()) Resume();
+                break;
             case State.Dialog: GameUI.Instance?.CloseDialogs(); break;
         }
     }
@@ -104,6 +107,24 @@ public class GameManager : MonoBehaviour
         Time.timeScale = 0f;
         GameAudio.PlayJingle("jingle_victory");
         GameUI.Instance?.ShowVictory();
+    }
+
+    /// <summary>Writes the current progress to the save file. Returns false if that isn't possible right now.</summary>
+    public bool SaveGame() =>
+        !PlayerController.Instance.IsDead && SaveSystem.Write(GetComponent<WorldSaver>().Capture());
+
+    /// <summary>Goes back to the last save: reloads the island, then WorldSaver restores everything.</summary>
+    public void LoadGame()
+    {
+        if (!SaveSystem.HasSave) return;
+        SaveSystem.LoadRequested = true;
+        Restart();
+    }
+
+    public void RestoreProgress(float playTime, int enemiesDefeated)
+    {
+        PlayTime = playTime;
+        EnemiesDefeated = enemiesDefeated;
     }
 
     public void Restart()

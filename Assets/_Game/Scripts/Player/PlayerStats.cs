@@ -49,6 +49,14 @@ public class PlayerStats : MonoBehaviour
         return true;
     }
 
+    public int[] CaptureLevels() => (int[])levels.Clone();
+
+    public void RestoreLevels(int[] saved)
+    {
+        for (int i = 0; i < levels.Length && i < saved.Length; i++) levels[i] = Mathf.Clamp(saved[i], 0, maxLevel);
+        Changed?.Invoke();
+    }
+
     public static string DisplayName(UpgradeType type) => type switch
     {
         UpgradeType.MaxHealth => "Darah Maksimal",

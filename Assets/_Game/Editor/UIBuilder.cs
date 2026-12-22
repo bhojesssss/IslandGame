@@ -10,7 +10,6 @@ using UnityEngine.InputSystem.UI;
 /// <summary>Builds the uGUI canvases: in-game HUD + panels, and the main menu.</summary>
 static class UIBuilder
 {
-    static readonly Color PanelColor = new(0.07f, 0.08f, 0.11f, 0.94f);
     static readonly Color HudColor = new(0.05f, 0.06f, 0.08f, 0.72f);
     static readonly Color Gold = new(1f, 0.85f, 0.4f);
     static readonly Color Muted = new(0.75f, 0.75f, 0.78f);
@@ -85,11 +84,20 @@ static class UIBuilder
         return tmp;
     }
 
+    /// <summary>Text in the pixel font. Sizes that are multiples of 10 put every font pixel on whole canvas units.</summary>
+    static TextMeshProUGUI PixelText(RectTransform rt, string text, float size, Color color,
+        TextAlignmentOptions align = TextAlignmentOptions.Center)
+    {
+        var tmp = Text(rt, text, size, color, align);
+        tmp.font = MenuArt.Font;
+        return tmp;
+    }
+
     static UnityEngine.UI.Button Button(GameObject parent, string name, string label, Vector2 anchor, Vector2 position,
         Vector2 size, UnityAction onClick, float fontSize = 30f)
     {
         var rt = Rect(parent, name, anchor, new Vector2(0.5f, 0.5f), position, size);
-        var image = Image(rt.gameObject, Color.white, Rounded, true);
+        var image = Image(rt.gameObject, Color.white, MenuArt.Load("UiButton"), true);
         var button = rt.gameObject.AddComponent<UnityEngine.UI.Button>();
         button.targetGraphic = image;
         var colors = button.colors;
@@ -100,8 +108,9 @@ static class UIBuilder
         colors.disabledColor = new Color(0.25f, 0.25f, 0.27f, 0.8f);
         button.colors = colors;
 
-        var labelRt = Stretch(rt.gameObject, "Label");
-        Text(labelRt, label, fontSize, Color.white, TextAlignmentOptions.Center, FontStyles.Bold);
+        // The button face is a little higher than its box because of the thick bottom edge.
+        var labelRt = Stretch(rt.gameObject, "Label", new Vector2(8f, 8f), new Vector2(-8f, 0f));
+        PixelText(labelRt, label, fontSize, Color.white).textWrappingMode = TextWrappingModes.NoWrap;
         if (onClick != null) UnityEventTools.AddPersistentListener(button.onClick, onClick);
         return button;
     }
@@ -157,15 +166,109 @@ static class UIBuilder
         var overlay = Stretch(canvas, name).gameObject;
         Image(overlay, new Color(0f, 0f, 0f, 0.78f), null, true);
         var window = Rect(overlay, "Window", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, windowSize);
-        Image(window.gameObject, PanelColor, Rounded, true);
+        Image(window.gameObject, Color.white, MenuArt.Load("UiPanel"), true);
         return (overlay, window.gameObject);
     }
 
-    static TextMeshProUGUI Title(GameObject window, string text, float y, Color color, float size = 52f)
+    static TextMeshProUGUI Title(GameObject window, string text, float y, Color color, float size = 50f)
     {
         var rt = Rect(window, "Title", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, y),
             new Vector2(((RectTransform)window.transform).sizeDelta.x - 60f, 70f));
-        return Text(rt, text, size, color, TextAlignmentOptions.Center, FontStyles.Bold);
+        var title = PixelText(rt, text, size, color);
+        title.enableAutoSizing = true; // long clue titles shrink to one line
+        title.fontSizeMin = 24f;
+        title.fontSizeMax = size;
+        title.textWrappingMode = TextWrappingModes.NoWrap;
+        return title;
+    }
+
+    // ===================================================================== Settings window (main menu and pause menu)
+
+    static SettingsPanel BuildSettingsPanel(GameObject canvas)
+    {
+        var (overlay, window) = Panel(canvas, "SettingsPanel", new Vector2(980f, 660f));
+        var settings = overlay.AddComponent<SettingsPanel>();
+        Title(window, "Pengaturan", -36f, Gold, 60f);
+
+        var group = Rect(window, "Volumes", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -140f), new Vector2(860f, 270f));
+        var canvasGroup = group.gameObject.AddComponent<CanvasGroup>();
+        var topLeft = new Vector2(0f, 1f);
+        (UnityEngine.UI.Slider slider, TextMeshProUGUI value) Row(string name, string label, int index)
+        {
+            float y = -index * 90f;
+            PixelText(Rect(group.gameObject, name + "Label", topLeft, topLeft, new Vector2(0f, y), new Vector2(280f, 80f)),
+                label, 30f, Color.white, TextAlignmentOptions.Left);
+            var slider = Slider(group.gameObject, name + "Slider", topLeft, new Vector2(490f, y - 40f), new Vector2(400f, 48f));
+            var value = PixelText(Rect(group.gameObject, name + "Value", topLeft, topLeft, new Vector2(730f, y), new Vector2(130f, 80f)),
+                "100%", 30f, Gold, TextAlignmentOptions.Right);
+            return (slider, value);
+        }
+        var master = Row("Master", "Utama", 0);
+        var music = Row("Music", "Musik", 1);
+        var sfx = Row("Sfx", "Efek Suara", 2);
+
+        // Mute: a checkbox; the whole row can be clicked.
+        var mute = Rect(window, "MuteToggle", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -430f), new Vector2(860f, 72f));
+        Image(mute.gameObject, Color.clear, null, true);
+        var box = Rect(mute.gameObject, "Box", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(56f, 56f));
+        var boxImage = Image(box.gameObject, Color.white, MenuArt.Load("UiSlot"));
+        var check = Rect(box.gameObject, "Check", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(28f, 28f));
+        var checkImage = Image(check.gameObject, Color.white);
+        checkImage.sprite = MenuArt.Load("UiCheck");
+        PixelText(Rect(mute.gameObject, "Label", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(80f, 0f), new Vector2(760f, 72f)),
+            "Bisukan semua suara", 30f, Color.white, TextAlignmentOptions.Left);
+        var toggle = mute.gameObject.AddComponent<UnityEngine.UI.Toggle>();
+        toggle.targetGraphic = boxImage;
+        toggle.graphic = checkImage;
+        toggle.colors = HighlightColors(toggle.colors);
+
+        Button(window, "BackButton", "Kembali", new Vector2(0.5f, 0f), new Vector2(0f, 76f), new Vector2(320f, 76f), settings.Close);
+
+        BuilderUtil.Set(settings, "masterSlider", master.slider);
+        BuilderUtil.Set(settings, "musicSlider", music.slider);
+        BuilderUtil.Set(settings, "sfxSlider", sfx.slider);
+        BuilderUtil.Set(settings, "masterValue", master.value);
+        BuilderUtil.Set(settings, "musicValue", music.value);
+        BuilderUtil.Set(settings, "sfxValue", sfx.value);
+        BuilderUtil.Set(settings, "muteToggle", toggle);
+        BuilderUtil.Set(settings, "sliderGroup", canvasGroup);
+        overlay.SetActive(false);
+        return settings;
+    }
+
+    /// <summary>Colours for controls drawn in full colour: slightly dim until the mouse or keyboard is on them.</summary>
+    static UnityEngine.UI.ColorBlock HighlightColors(UnityEngine.UI.ColorBlock colors)
+    {
+        colors.normalColor = new Color(0.78f, 0.78f, 0.78f);
+        colors.highlightedColor = colors.selectedColor = colors.pressedColor = Color.white;
+        return colors;
+    }
+
+    /// <summary>Volume slider with ten steps, so one key press changes it by 10%.</summary>
+    static UnityEngine.UI.Slider Slider(GameObject parent, string name, Vector2 anchor, Vector2 position, Vector2 size)
+    {
+        var rt = Rect(parent, name, anchor, new Vector2(0.5f, 0.5f), position, size);
+        Image(rt.gameObject, Color.clear, null, true); // makes the whole height clickable
+        var track = Stretch(rt.gameObject, "Track", new Vector2(0f, 6f), new Vector2(0f, -6f));
+        Image(track.gameObject, Color.white, MenuArt.Load("UiSlot"));
+        var fillArea = Stretch(rt.gameObject, "FillArea", new Vector2(12f, 18f), new Vector2(-12f, -18f));
+        var fill = Stretch(fillArea.gameObject, "Fill");
+        Image(fill.gameObject, Color.white, MenuArt.Load("UiFill"));
+        var handleArea = Stretch(rt.gameObject, "HandleArea", new Vector2(16f, 0f), new Vector2(-16f, 0f));
+        var handle = Stretch(handleArea.gameObject, "Handle");
+        handle.sizeDelta = new Vector2(32f, 0f);
+        var handleImage = Image(handle.gameObject, Color.white);
+        handleImage.sprite = MenuArt.Load("UiKnob");
+
+        var slider = rt.gameObject.AddComponent<UnityEngine.UI.Slider>();
+        slider.fillRect = fill;
+        slider.handleRect = handle;
+        slider.targetGraphic = handleImage;
+        slider.colors = HighlightColors(slider.colors);
+        slider.wholeNumbers = true;
+        slider.maxValue = 10f;
+        slider.value = 10f;
+        return slider;
     }
 
     // ===================================================================== In-game UI
@@ -295,7 +398,7 @@ static class UIBuilder
             var detailText = Text(detailRt, "", 24, Muted, TextAlignmentOptions.Left);
 
             var row = rowRt.gameObject.AddComponent<UpgradeRow>();
-            var buy = Button(rowRt.gameObject, "BuyButton", "0 Emas", new Vector2(1f, 0.5f), new Vector2(-140f, 0f), new Vector2(230f, 66f), row.Buy, 26f);
+            var buy = Button(rowRt.gameObject, "BuyButton", "0 Emas", new Vector2(1f, 0.5f), new Vector2(-140f, 0f), new Vector2(230f, 66f), row.Buy, 25f);
             BuilderUtil.Set(row, "type", (int)types[i]);
             BuilderUtil.Set(row, "nameText", nameText);
             BuilderUtil.Set(row, "detailText", detailText);
@@ -304,23 +407,37 @@ static class UIBuilder
             rows[i] = row;
             if (i == 0) firstBuy = buy.gameObject;
         }
-        Button(upgradeWindow, "CloseButton", "Tutup [Esc]", new Vector2(0.5f, 0f), new Vector2(0f, 52f), new Vector2(280f, 60f), ui.OnCloseDialogClicked, 26f);
+        Button(upgradeWindow, "CloseButton", "Tutup [Esc]", new Vector2(0.5f, 0f), new Vector2(0f, 52f), new Vector2(280f, 60f), ui.OnCloseDialogClicked, 25f);
 
         // ---------- Pause panel ----------
-        var (pauseOverlay, pauseWindow) = Panel(canvas, "PausePanel", new Vector2(1240f, 780f));
+        var (pauseOverlay, pauseWindow) = Panel(canvas, "PausePanel", new Vector2(1240f, 900f));
         Title(pauseWindow, "Jeda", -24f, Color.white);
-        var resume = Button(pauseWindow, "ResumeButton", "Lanjutkan", new Vector2(0f, 1f), new Vector2(210f, -170f), new Vector2(330f, 74f), ui.OnResumeClicked);
-        Button(pauseWindow, "RestartButton", "Ulangi", new Vector2(0f, 1f), new Vector2(210f, -260f), new Vector2(330f, 74f), ui.OnRestartClicked);
-        Button(pauseWindow, "MenuButton", "Menu Utama", new Vector2(0f, 1f), new Vector2(210f, -350f), new Vector2(330f, 74f), ui.OnMainMenuClicked);
-        Button(pauseWindow, "QuitButton", "Keluar Game", new Vector2(0f, 1f), new Vector2(210f, -440f), new Vector2(330f, 74f), ui.OnQuitClicked);
+        var pauseButtons = new (string name, string label, UnityAction action)[]
+        {
+            ("ResumeButton", "Lanjutkan", ui.OnResumeClicked), ("SaveButton", "Simpan Game", ui.OnSaveClicked),
+            ("LoadButton", "Muat Game", ui.OnLoadClicked), ("SettingsButton", "Pengaturan", ui.OnSettingsClicked),
+            ("RestartButton", "Ulangi", ui.OnRestartClicked), ("MenuButton", "Menu Utama", ui.OnMainMenuClicked),
+            ("QuitButton", "Keluar Game", ui.OnQuitClicked),
+        };
+        GameObject resume = null;
+        UnityEngine.UI.Button pauseLoad = null;
+        for (int i = 0; i < pauseButtons.Length; i++)
+        {
+            var (name, label, action) = pauseButtons[i];
+            var button = Button(pauseWindow, name, label, new Vector2(0f, 1f), new Vector2(210f, -140f - i * 72f), new Vector2(330f, 64f), action);
+            if (i == 0) resume = button.gameObject;
+            if (name == "LoadButton") pauseLoad = button;
+        }
+        var saveStatusRt = Rect(pauseWindow, "SaveStatus", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(45f, -610f), new Vector2(330f, 34f));
+        var saveStatus = Text(saveStatusRt, "", 21, Gold);
         var controlsRt = Rect(pauseWindow, "Controls", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(45f, 36f), new Vector2(330f, 230f));
         Text(controlsRt, "<b>Kontrol</b>\nWASD / Panah: Gerak\nKlik Kiri / J: Pedang\nKlik Kanan / K: Panah\nE: Interaksi\n1 / 2: Potion\nM / Tab: Peta\nEsc: Jeda",
             20, Muted, TextAlignmentOptions.BottomLeft);
 
         var journalHeader = Rect(pauseWindow, "JournalHeader", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(420f, -110f), new Vector2(780f, 44f));
-        Text(journalHeader, "Catatan Petunjuk", 30, Gold, TextAlignmentOptions.Left, FontStyles.Bold);
-        var scroll = Rect(pauseWindow, "JournalScroll", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(420f, -160f), new Vector2(780f, 580f));
-        Image(scroll.gameObject, new Color(1f, 1f, 1f, 0.05f), Rounded, true);
+        PixelText(journalHeader, "Catatan Petunjuk", 30, Gold, TextAlignmentOptions.Left);
+        var scroll = Rect(pauseWindow, "JournalScroll", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(420f, -160f), new Vector2(780f, 700f));
+        Image(scroll.gameObject, Color.white, MenuArt.Load("UiSlot"), true);
         var scrollRect = scroll.gameObject.AddComponent<UnityEngine.UI.ScrollRect>();
         scrollRect.horizontal = false;
         scrollRect.scrollSensitivity = 30f;
@@ -352,8 +469,9 @@ static class UIBuilder
         Text(goSub, "Pulau ini terlalu berbahaya. Jangan menyerah!", 26, Muted);
         var goStatsRt = Rect(gameOverWindow, "Stats", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -170f), new Vector2(600f, 180f));
         var goStats = Text(goStatsRt, "", 26, Color.white);
-        var retry = Button(gameOverWindow, "RetryButton", "Coba Lagi", new Vector2(0.5f, 0f), new Vector2(-170f, 70f), new Vector2(300f, 74f), ui.OnRestartClicked);
-        Button(gameOverWindow, "MenuButton", "Menu Utama", new Vector2(0.5f, 0f), new Vector2(170f, 70f), new Vector2(300f, 74f), ui.OnMainMenuClicked);
+        var retry = Button(gameOverWindow, "RetryButton", "Coba Lagi", new Vector2(0.5f, 0f), new Vector2(-255f, 70f), new Vector2(240f, 74f), ui.OnRestartClicked);
+        var gameOverLoad = Button(gameOverWindow, "LoadButton", "Muat Game", new Vector2(0.5f, 0f), new Vector2(0f, 70f), new Vector2(240f, 74f), ui.OnLoadClicked);
+        Button(gameOverWindow, "MenuButton", "Menu Utama", new Vector2(0.5f, 0f), new Vector2(255f, 70f), new Vector2(240f, 74f), ui.OnMainMenuClicked);
 
         var (victoryOverlay, victoryWindow) = Panel(canvas, "VictoryPanel", new Vector2(920f, 640f));
         Title(victoryWindow, "Kamu Berhasil Pulang!", -36f, Gold, 60f);
@@ -364,7 +482,13 @@ static class UIBuilder
         var again = Button(victoryWindow, "PlayAgainButton", "Main Lagi", new Vector2(0.5f, 0f), new Vector2(-170f, 70f), new Vector2(300f, 74f), ui.OnRestartClicked);
         Button(victoryWindow, "MenuButton", "Menu Utama", new Vector2(0.5f, 0f), new Vector2(170f, 70f), new Vector2(300f, 74f), ui.OnMainMenuClicked);
 
+        var settingsPanel = BuildSettingsPanel(canvas); // last, so it is drawn on top of the pause panel
+
         // ---------- Wire references ----------
+        BuilderUtil.Set(ui, "settingsPanel", settingsPanel);
+        BuilderUtil.Set(ui, "pauseLoadButton", pauseLoad);
+        BuilderUtil.Set(ui, "saveStatusText", saveStatus);
+        BuilderUtil.Set(ui, "gameOverLoadButton", gameOverLoad);
         BuilderUtil.Set(ui, "healthFill", hp.fill);
         BuilderUtil.Set(ui, "manaFill", mp.fill);
         BuilderUtil.Set(ui, "healthText", hp.text);
@@ -391,7 +515,7 @@ static class UIBuilder
         BuilderUtil.Set(ui, "upgradeFirstSelected", firstBuy);
         BuilderUtil.Set(ui, "pausePanel", pauseOverlay);
         BuilderUtil.Set(ui, "journalText", journalText);
-        BuilderUtil.Set(ui, "pauseFirstSelected", resume.gameObject);
+        BuilderUtil.Set(ui, "pauseFirstSelected", resume);
         BuilderUtil.Set(ui, "gameOverPanel", gameOverOverlay);
         BuilderUtil.Set(ui, "gameOverStats", goStats);
         BuilderUtil.Set(ui, "gameOverFirstSelected", retry.gameObject);
@@ -453,44 +577,74 @@ static class UIBuilder
 
     // ===================================================================== Main menu
 
-    public static void BuildMainMenu(AssetsBuilder.Art art, Sprite heroSprite, Sprite[] monsterSprites)
+    public static void BuildMainMenu(AssetsBuilder.Art art, Sprite[] hero, Sprite[][] monsters)
     {
         var canvas = Canvas("MenuCanvas");
         var menu = canvas.AddComponent<MainMenuUI>();
+        var center = new Vector2(0.5f, 0.5f);
 
-        var bg = Stretch(canvas, "Background");
-        Image(bg.gameObject, new Color(0.06f, 0.14f, 0.18f));
+        // ---------- Background: covers the screen at any aspect ratio, bottom edge fixed ----------
+        var bg = Rect(canvas, "Background", center, center, Vector2.zero, new Vector2(1920f, 1080f));
+        var fitter = bg.gameObject.AddComponent<UnityEngine.UI.AspectRatioFitter>();
+        fitter.aspectMode = UnityEngine.UI.AspectRatioFitter.AspectMode.EnvelopeParent;
+        fitter.aspectRatio = 16f / 9f;
+        Image(bg.gameObject, Color.white).sprite = MenuArt.Load("MenuBackground");
+        var backdrop = bg.gameObject.AddComponent<MenuBackdrop>();
 
-        // Decorative characters (pixel sprites scaled up).
-        void Character(string name, Sprite sprite, Vector2 position, float size, bool flip)
+        UnityEngine.UI.Image Picture(string name, Sprite sprite, Vector2 position, Vector2 size, Color color)
         {
-            if (sprite == null) return;
-            var rt = Rect(canvas, name, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), position, new Vector2(size, size));
-            var image = rt.gameObject.AddComponent<UnityEngine.UI.Image>();
+            var image = Image(Rect(canvas, name, center, center, position, size).gameObject, color);
             image.sprite = sprite;
-            image.preserveAspect = true;
-            image.raycastTarget = false;
-            if (flip) rt.localScale = new Vector3(-1f, 1f, 1f);
+            return image;
         }
-        Character("Hero", heroSprite, new Vector2(-560f, -60f), 900f, false);
-        for (int i = 0; i < monsterSprites.Length; i++)
-            Character($"Monster{i}", monsterSprites[i], new Vector2(520f + i * 120f, -40f - i * 90f), 820f, true);
-        var crystal = Rect(canvas, "Crystal", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 300f), new Vector2(90f, 110f));
-        var crystalImage = crystal.gameObject.AddComponent<UnityEngine.UI.Image>();
-        crystalImage.sprite = art.Crystal;
-        crystalImage.preserveAspect = true;
-        crystalImage.raycastTarget = false;
 
-        var title = Rect(canvas, "Title", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 170f), new Vector2(1400f, 150f));
-        var titleText = Text(title, "PULAU KRISTAL", 120, Gold, TextAlignmentOptions.Center, FontStyles.Bold);
-        titleText.outlineWidth = 0.15f;
-        titleText.outlineColor = new Color32(40, 20, 0, 255);
-        var subtitle = Rect(canvas, "Subtitle", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 70f), new Vector2(1200f, 50f));
-        Text(subtitle, "Terdampar. Cari harta karun. Temukan jalan pulang.", 32, new Color(0.85f, 0.92f, 0.95f));
+        var cloudSprite = MenuArt.Load("MenuCloud");
+        var clouds = new[] { new Vector2(-620f, 100f), new Vector2(180f, 60f), new Vector2(760f, 120f) }
+            .Select((p, i) => Picture("Cloud" + i, cloudSprite, p, cloudSprite.rect.size * MenuArt.Scale, new Color(1f, 1f, 1f, 0.7f)).rectTransform)
+            .ToArray();
+        var stars = new[] { new Vector2(-820f, 440f), new Vector2(-660f, 330f), new Vector2(-330f, 480f), new Vector2(300f, 470f), new Vector2(860f, 460f) }
+            .Select((p, i) => Picture("Star" + i, art.Sparkle, p, Vector2.one * 28f, Color.white).gameObject.AddComponent<CanvasGroup>())
+            .ToArray();
 
-        var play = Button(canvas, "PlayButton", "Mulai Bermain", new Vector2(0.5f, 0.5f), new Vector2(0f, -60f), new Vector2(440f, 84f), menu.OnPlayClicked, 34f);
-        Button(canvas, "HowToPlayButton", "Cara Bermain", new Vector2(0.5f, 0.5f), new Vector2(0f, -160f), new Vector2(440f, 84f), menu.OnHowToPlayClicked, 34f);
-        Button(canvas, "QuitButton", "Keluar", new Vector2(0.5f, 0.5f), new Vector2(0f, -260f), new Vector2(440f, 84f), menu.OnQuitClicked, 34f);
+        // Characters standing on the beach, playing their idle animation at 8 canvas units per pixel.
+        void Character(string name, Sprite[] frames, float x, float y, bool flip)
+        {
+            Picture(name + "Shadow", art.Shadow, new Vector2(x, y), new Vector2(150f, 40f), Color.white);
+            var image = Picture(name, frames[0], new Vector2(x, y), frames[0].rect.size * 8f, Color.white);
+            image.rectTransform.pivot = frames[0].pivot / frames[0].rect.size; // the sprite's pivot is at the feet
+            if (flip) image.rectTransform.localScale = new Vector3(-1f, 1f, 1f);
+            BuilderUtil.Set(image.gameObject.AddComponent<UISpriteAnimator>(), "frames", frames);
+        }
+        Character("Hero", hero, -560f, -445f, false);
+        for (int i = 0; i < monsters.Length; i++) Character("Monster" + i, monsters[i], 480f + i * 180f, -430f - i * 30f, true);
+
+        // ---------- Title ----------
+        var crystal = Picture("Crystal", art.Crystal, new Vector2(0f, 440f), art.Crystal.rect.size * 8f, Color.white);
+        PixelText(Rect(canvas, "TitleShadow", center, center, new Vector2(0f, 284f), new Vector2(1500f, 170f)), "Pulau Kristal", 160f, new Color32(26, 14, 30, 255));
+        var title = PixelText(Rect(canvas, "Title", center, center, new Vector2(0f, 300f), new Vector2(1500f, 170f)), "Pulau Kristal", 160f, Color.white);
+        title.enableVertexGradient = true;
+        title.colorGradient = new VertexGradient(new Color32(255, 236, 150, 255), new Color32(255, 236, 150, 255),
+            new Color32(242, 160, 50, 255), new Color32(242, 160, 50, 255));
+        PixelText(Rect(canvas, "Subtitle", center, center, new Vector2(0f, 190f), new Vector2(1300f, 50f)),
+            "Terdampar. Cari harta karun. Temukan jalan pulang.", 30f, new Color(0.93f, 0.95f, 1f));
+
+        // ---------- Buttons ----------
+        var buttons = new (string name, string label, UnityAction action)[]
+        {
+            ("PlayButton", "Mulai Bermain", menu.OnPlayClicked), ("LoadButton", "Muat Game", menu.OnLoadClicked), ("SettingsButton", "Pengaturan", menu.OnSettingsClicked),
+            ("HowToPlayButton", "Cara Bermain", menu.OnHowToPlayClicked), ("QuitButton", "Keluar", menu.OnQuitClicked),
+        };
+        GameObject play = null;
+        for (int i = 0; i < buttons.Length; i++)
+        {
+            var (name, label, action) = buttons[i];
+            var button = Button(canvas, name, label, center, new Vector2(0f, 80f - i * 98f), new Vector2(480f, 84f), action, 40f);
+            if (i == 0) play = button.gameObject;
+            if (name == "LoadButton") BuilderUtil.Set(menu, "loadButton", button);
+        }
+        BuilderUtil.Set(backdrop, "clouds", clouds);
+        BuilderUtil.Set(backdrop, "stars", stars);
+        BuilderUtil.Set(backdrop, "crystal", crystal.rectTransform);
 
         var (howOverlay, howWindow) = Panel(canvas, "HowToPlayPanel", new Vector2(1120f, 800f));
         Title(howWindow, "Cara Bermain", -24f, Gold);
@@ -508,13 +662,14 @@ static class UIBuilder
             "<b><color=#FFD966>Kontrol</color></b>\n" +
             "WASD: Gerak  •  Klik Kiri / J: Pedang  •  Klik Kanan / K: Panah (pakai mana)\n" +
             "E: Interaksi  •  1: Potion darah  •  2: Potion mana  •  M: Peta  •  Esc: Jeda\n\n" +
-            "Hati-hati! Kalau darahmu habis, permainan berakhir.",
+            "Hati-hati! Kalau darahmu habis, permainan berakhir. Simpan progresmu lewat menu Jeda.",
             25, new Color(0.93f, 0.9f, 0.84f), TextAlignmentOptions.TopLeft);
         var back = Button(howWindow, "BackButton", "Kembali", new Vector2(0.5f, 0f), new Vector2(0f, 60f), new Vector2(300f, 70f), menu.OnCloseHowToPlayClicked);
         howOverlay.SetActive(false);
 
+        BuilderUtil.Set(menu, "settingsPanel", BuildSettingsPanel(canvas));
         BuilderUtil.Set(menu, "howToPlayPanel", howOverlay);
-        BuilderUtil.Set(menu, "firstSelected", play.gameObject);
+        BuilderUtil.Set(menu, "firstSelected", play);
         BuilderUtil.Set(menu, "howToPlayFirstSelected", back.gameObject);
     }
 }

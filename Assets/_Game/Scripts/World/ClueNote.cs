@@ -37,9 +37,15 @@ public class ClueNote : Interactable
         GameAudio.Play(Sfx.Paper);
         if (read) return;
 
+        RestoreRead();
+        onFirstRead.Invoke();
+    }
+
+    /// <summary>Marks the clue as read. Called directly when loading a save, so onFirstRead doesn't fire again.</summary>
+    public void RestoreRead()
+    {
         read = true;
         Journal.Add(this);
         if (unreadMarker != null) unreadMarker.SetActive(false);
-        onFirstRead.Invoke();
     }
 }

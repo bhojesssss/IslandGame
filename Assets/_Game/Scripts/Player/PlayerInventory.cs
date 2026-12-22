@@ -60,6 +60,25 @@ public class PlayerInventory : MonoBehaviour
         Changed?.Invoke();
     }
 
+    public void Capture(SaveData.PlayerState state)
+    {
+        state.gold = Gold;
+        state.totalGold = TotalGoldCollected;
+        state.crystals = Crystals;
+        state.healthPotions = HealthPotions;
+        state.manaPotions = ManaPotions;
+    }
+
+    public void Restore(SaveData.PlayerState state)
+    {
+        Gold = state.gold;
+        TotalGoldCollected = state.totalGold;
+        Crystals = state.crystals;
+        HealthPotions = state.healthPotions;
+        ManaPotions = state.manaPotions;
+        Changed?.Invoke();
+    }
+
     public int GetPotions(PotionType type) => type == PotionType.Health ? HealthPotions : ManaPotions;
 
     public bool TryAddPotion(PotionType type)

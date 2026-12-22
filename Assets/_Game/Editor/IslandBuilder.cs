@@ -624,9 +624,34 @@ static class IslandBuilder
 
         var manager = new GameObject("GameManager").AddComponent<GameManager>();
         BuilderUtil.Set(manager, "requiredCrystals", 3);
+        AddWorldSaver(manager.gameObject);
 
         UIBuilder.BuildGameUI(art, BakeMinimap(), new Vector2(width, height));
         UIBuilder.EventSystem();
+    }
+
+    static void AddWorldSaver(GameObject manager)
+    {
+        if (!manager.TryGetComponent(out WorldSaver saver)) saver = manager.AddComponent<WorldSaver>();
+        var items = AssetsBuilder.LoadPrefabs();
+        BuilderUtil.Set(saver, "goldPrefab", items.Gold.GetComponent<Consumable>());
+        BuilderUtil.Set(saver, "healthPotionPrefab", items.HealthPotion.GetComponent<Consumable>());
+        BuilderUtil.Set(saver, "manaPotionPrefab", items.ManaPotion.GetComponent<Consumable>());
+    }
+
+    /// <summary>Replaces only the UI canvas in the saved Island scene; the map and everything on it stay as they are.</summary>
+    public static void RefreshIslandUI()
+    {
+        var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        var minimap = AssetDatabase.LoadAssetAtPath<Texture2D>(BuilderUtil.Root + "/Art/Generated/Minimap.png");
+        var old = Object.FindFirstObjectByType<GameUI>(FindObjectsInactive.Include).gameObject;
+        int order = old.transform.GetSiblingIndex();
+        Object.DestroyImmediate(old);
+        var ui = UIBuilder.BuildGameUI(AssetsBuilder.LoadArt(), minimap, new Vector2(minimap.width, minimap.height));
+        ui.transform.SetSiblingIndex(order);
+        AddWorldSaver(Object.FindFirstObjectByType<GameManager>().gameObject); // scenes built before saving existed lack it
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
     }
 
     /// <summary>Saves a 1-pixel-per-tile picture of the island for the minimap.</summary>
@@ -672,14 +697,8 @@ static class IslandBuilder
         camGo.transform.position = new Vector3(0f, 0f, -10f);
         camGo.AddComponent<UniversalAdditionalCameraData>();
 
-        Sprite FirstSprite(string path) => BuilderUtil.LoadSprites(path).FirstOrDefault();
-        var hero = FirstSprite($"{AssetsBuilder.Soldier.Folder}/{AssetsBuilder.Soldier.FilePrefix}Idle.png");
-        var monsters = new[]
-        {
-            FirstSprite($"{AssetsBuilder.Orc.Folder}/{AssetsBuilder.Orc.FilePrefix}Idle.png"),
-            FirstSprite($"{AssetsBuilder.Demon.Folder}/{AssetsBuilder.Demon.FilePrefix}Idle.png"),
-        };
-        UIBuilder.BuildMainMenu(generatedArt, hero, monsters);
+        Sprite[] Idle(AssetsBuilder.CharacterDef def) => BuilderUtil.LoadSprites($"{def.Folder}/{def.FilePrefix}Idle.png");
+        UIBuilder.BuildMainMenu(generatedArt, Idle(AssetsBuilder.Soldier), new[] { Idle(AssetsBuilder.Orc), Idle(AssetsBuilder.Demon) });
         UIBuilder.EventSystem();
         EditorSceneManager.SaveScene(scene, MenuScenePath);
     }

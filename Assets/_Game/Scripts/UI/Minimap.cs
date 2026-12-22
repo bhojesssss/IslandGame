@@ -150,6 +150,23 @@ public class Minimap : MonoBehaviour
         return fogPixels[y * fogWidth + x].a < 128;
     }
 
+    /// <summary>The explored area as text for the save file.</summary>
+    public string CaptureFog()
+    {
+        var alphas = new byte[fogPixels.Length];
+        for (int i = 0; i < alphas.Length; i++) alphas[i] = fogPixels[i].a;
+        return System.Convert.ToBase64String(alphas);
+    }
+
+    public void RestoreFog(string saved)
+    {
+        var alphas = System.Convert.FromBase64String(saved);
+        if (alphas.Length != fogPixels.Length) return; // the map size changed after saving
+        for (int i = 0; i < alphas.Length; i++) fogPixels[i].a = alphas[i];
+        fog.SetPixels32(fogPixels);
+        fog.Apply();
+    }
+
     // ---------- Markers ----------
 
     void CreateMarkers()
