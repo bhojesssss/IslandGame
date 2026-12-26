@@ -4,7 +4,8 @@ using UnityEngine;
 public enum PotionType { Health, Mana }
 
 /// <summary>
-/// Gold, crystals and potions the player carries. Potions are drunk with keys 1 (health) and 2 (mana).
+/// Gold, crystals and potions the player carries. Potions are drunk with keys 1 (health) and 2 (mana),
+/// or from the inventory window (InventoryPanel).
 /// </summary>
 public class PlayerInventory : MonoBehaviour
 {
@@ -98,21 +99,38 @@ public class PlayerInventory : MonoBehaviour
             return;
         }
 
+        if (IsFull(type))
+        {
+            GameUI.Instance?.ShowToast(type == PotionType.Health ? "Darah sudah penuh." : "Mana sudah penuh.");
+            GameAudio.Play(Sfx.Error);
+            return;
+        }
+
+        if (type == PotionType.Health) HealthPotions--; else ManaPotions--;
+        Drink(type);
+        Changed?.Invoke();
+    }
+
+    /// <summary>How much HP or mana one potion gives back.</summary>
+    public float PotionAmount(PotionType type) => type == PotionType.Health ? healthPotionAmount : manaPotionAmount;
+
+    /// <summary>True when HP (or mana) is already full, so drinking would do nothing.</summary>
+    public bool IsFull(PotionType type) =>
+        type == PotionType.Health ? player.Health.Current >= player.Health.Max : player.Mana.IsFull;
+
+    /// <summary>The effect of a potion, without taking one from the bag.</summary>
+    public void Drink(PotionType type)
+    {
         if (type == PotionType.Health)
         {
-            if (player.Health.Current >= player.Health.Max) { GameUI.Instance?.ShowToast("Darah sudah penuh."); GameAudio.Play(Sfx.Error); return; }
-            HealthPotions--;
             player.Health.Heal(healthPotionAmount);
             FloatingText.Spawn($"+{healthPotionAmount:0} HP", player.Center + Vector2.up * 0.5f, FloatingText.HealColor);
         }
         else
         {
-            if (player.Mana.IsFull) { GameUI.Instance?.ShowToast("Mana sudah penuh."); GameAudio.Play(Sfx.Error); return; }
-            ManaPotions--;
             player.Mana.Restore(manaPotionAmount);
             FloatingText.Spawn($"+{manaPotionAmount:0} MP", player.Center + Vector2.up * 0.5f, FloatingText.ManaColor);
         }
         GameAudio.Play(Sfx.PotionDrink);
-        Changed?.Invoke();
     }
 }

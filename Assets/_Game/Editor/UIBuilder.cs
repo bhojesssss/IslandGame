@@ -363,7 +363,7 @@ static class UIBuilder
         var promptText = Text(Stretch(prompt.gameObject, "Text"), "[E] Buka", 30, Color.white, TextAlignmentOptions.Center, FontStyles.Bold);
 
         var controls = Rect(canvas, "ControlsHint", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(24f, 16f), new Vector2(1500f, 34f));
-        Text(controls, "WASD: Gerak    Klik Kiri / J: Pedang    Klik Kanan / K: Panah (15 MP)    E: Interaksi    1 / 2: Potion    M: Peta    Esc: Jeda",
+        Text(controls, "WASD: Gerak    Klik Kiri / J: Pedang    Klik Kanan / K: Panah (15 MP)    E: Interaksi    1 / 2: Potion    I: Inventory    M: Peta    Esc: Jeda",
             19, new Color(1f, 1f, 1f, 0.7f), TextAlignmentOptions.Left);
 
         BuildMinimap(canvas, art, minimapTexture, worldSize);
@@ -409,6 +409,9 @@ static class UIBuilder
         }
         Button(upgradeWindow, "CloseButton", "Tutup [Esc]", new Vector2(0.5f, 0f), new Vector2(0f, 52f), new Vector2(280f, 60f), ui.OnCloseDialogClicked, 25f);
 
+        // ---------- Inventory ----------
+        var inventoryPanel = BuildInventoryPanel(canvas, art, ui);
+
         // ---------- Pause panel ----------
         var (pauseOverlay, pauseWindow) = Panel(canvas, "PausePanel", new Vector2(1240f, 900f));
         Title(pauseWindow, "Jeda", -24f, Color.white);
@@ -431,7 +434,7 @@ static class UIBuilder
         var saveStatusRt = Rect(pauseWindow, "SaveStatus", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(45f, -610f), new Vector2(330f, 34f));
         var saveStatus = Text(saveStatusRt, "", 21, Gold);
         var controlsRt = Rect(pauseWindow, "Controls", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(45f, 36f), new Vector2(330f, 230f));
-        Text(controlsRt, "<b>Kontrol</b>\nWASD / Panah: Gerak\nKlik Kiri / J: Pedang\nKlik Kanan / K: Panah\nE: Interaksi\n1 / 2: Potion\nM / Tab: Peta\nEsc: Jeda",
+        Text(controlsRt, "<b>Kontrol</b>\nWASD / Panah: Gerak\nKlik Kiri / J: Pedang\nKlik Kanan / K: Panah\nE: Interaksi\n1 / 2: Potion\nI: Inventory\nM / Tab: Peta\nEsc: Jeda",
             20, Muted, TextAlignmentOptions.BottomLeft);
 
         var journalHeader = Rect(pauseWindow, "JournalHeader", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(420f, -110f), new Vector2(780f, 44f));
@@ -486,6 +489,7 @@ static class UIBuilder
 
         // ---------- Wire references ----------
         BuilderUtil.Set(ui, "settingsPanel", settingsPanel);
+        BuilderUtil.Set(ui, "inventoryPanel", inventoryPanel);
         BuilderUtil.Set(ui, "pauseLoadButton", pauseLoad);
         BuilderUtil.Set(ui, "saveStatusText", saveStatus);
         BuilderUtil.Set(ui, "gameOverLoadButton", gameOverLoad);
@@ -528,6 +532,66 @@ static class UIBuilder
             panel.SetActive(false);
         prompt.gameObject.SetActive(false);
         return ui;
+    }
+
+    /// <summary>Grid of item slots on the left; name, description and the use button of the selected item on the right.</summary>
+    static InventoryPanel BuildInventoryPanel(GameObject canvas, AssetsBuilder.Art art, GameUI ui)
+    {
+        const int columns = 4, rows = 2;
+        const float slotSize = 150f, gap = 16f;
+        var topLeft = new Vector2(0f, 1f);
+
+        var (overlay, window) = Panel(canvas, "InventoryPanel", new Vector2(1200f, 640f));
+        var panel = overlay.AddComponent<InventoryPanel>();
+        Title(window, "Inventory", -32f, Gold, 60f);
+
+        var slots = new InventorySlot[columns * rows];
+        for (int i = 0; i < slots.Length; i++)
+        {
+            var position = new Vector2(56f + i % columns * (slotSize + gap), -136f - i / columns * (slotSize + gap));
+            var box = Rect(window, "Slot" + i, topLeft, topLeft, position, Vector2.one * slotSize);
+            var boxImage = Image(box.gameObject, Color.white, MenuArt.Load("UiSlot"), true);
+            var selectable = box.gameObject.AddComponent<UnityEngine.UI.Selectable>();
+            selectable.targetGraphic = boxImage;
+            var colors = selectable.colors;
+            colors.normalColor = new Color(0.8f, 0.8f, 0.8f);
+            colors.highlightedColor = colors.selectedColor = colors.pressedColor = Color.white;
+            colors.disabledColor = new Color(0.6f, 0.6f, 0.6f);
+            selectable.colors = colors;
+
+            var middle = new Vector2(0.5f, 0.5f);
+            var icon = Image(Rect(box.gameObject, "Icon", middle, middle, new Vector2(0f, 10f), Vector2.one * 96f).gameObject, Color.white);
+            var quantity = PixelText(Rect(box.gameObject, "Quantity", new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-14f, 10f), new Vector2(120f, 36f)),
+                "x1", 30f, Color.white, TextAlignmentOptions.BottomRight);
+            var slot = box.gameObject.AddComponent<InventorySlot>();
+            BuilderUtil.Set(slot, "frame", boxImage);
+            BuilderUtil.Set(slot, "normalFrame", MenuArt.Load("UiSlot"));
+            BuilderUtil.Set(slot, "selectedFrame", MenuArt.Load("UiPanel"));
+            BuilderUtil.Set(slot, "icon", icon);
+            BuilderUtil.Set(slot, "quantityText", quantity);
+            slots[i] = slot;
+        }
+
+        var status = PixelText(Rect(window, "Status", topLeft, topLeft, new Vector2(56f, -478f), new Vector2(648f, 40f)),
+            "", 30f, Muted, TextAlignmentOptions.Left);
+        var itemName = PixelText(Rect(window, "ItemName", topLeft, topLeft, new Vector2(752f, -136f), new Vector2(400f, 50f)),
+            "", 40f, Gold, TextAlignmentOptions.Left);
+        var description = Text(Rect(window, "ItemDescription", topLeft, topLeft, new Vector2(752f, -200f), new Vector2(400f, 230f)),
+            "", 26f, new Color(0.93f, 0.9f, 0.84f), TextAlignmentOptions.TopLeft);
+        var use = Button(window, "UseButton", "Minum", topLeft, new Vector2(872f, -482f), new Vector2(240f, 72f), panel.OnUseClicked);
+        Button(window, "CloseButton", "Tutup [I]", new Vector2(0.5f, 0f), new Vector2(0f, 62f), new Vector2(280f, 64f), ui.OnCloseDialogClicked, 30f);
+
+        BuilderUtil.Set(panel, "slots", slots);
+        BuilderUtil.Set(panel, "nameText", itemName);
+        BuilderUtil.Set(panel, "descriptionText", description);
+        BuilderUtil.Set(panel, "useButton", use);
+        BuilderUtil.Set(panel, "statusText", status);
+        BuilderUtil.Set(panel, "healthPotionIcon", art.HealthPotion);
+        BuilderUtil.Set(panel, "manaPotionIcon", art.ManaPotion);
+        BuilderUtil.Set(panel, "crystalIcon", art.Crystal);
+        BuilderUtil.Set(panel, "goldIcon", art.Coin);
+        overlay.SetActive(false);
+        return panel;
     }
 
     static void BuildMinimap(GameObject canvas, AssetsBuilder.Art art, Texture2D mapTexture, Vector2 worldSize)
@@ -658,10 +722,11 @@ static class UIBuilder
             "urutan puzzle rune, dan tempat menggali harta terkubur.\n\n" +
             "<b><color=#FFD966>Emas & Potion</color></b>\n" +
             "Emas dipakai untuk upgrade di <b>Kuil Peningkatan</b> (patung dekat pantai). Potion darah dan mana " +
-            "bisa ditemukan dari musuh, guci, dan peti kayu.\n\n" +
+            "bisa ditemukan dari musuh, guci, dan peti kayu. Potion darah langsung menyembuhkan kalau kamu terluka; " +
+            "kalau darah penuh, potion disimpan di inventory.\n\n" +
             "<b><color=#FFD966>Kontrol</color></b>\n" +
             "WASD: Gerak  •  Klik Kiri / J: Pedang  •  Klik Kanan / K: Panah (pakai mana)\n" +
-            "E: Interaksi  •  1: Potion darah  •  2: Potion mana  •  M: Peta  •  Esc: Jeda\n\n" +
+            "E: Interaksi  •  1: Potion darah  •  2: Potion mana  •  I: Inventory  •  M: Peta  •  Esc: Jeda\n\n" +
             "Hati-hati! Kalau darahmu habis, permainan berakhir. Simpan progresmu lewat menu Jeda.",
             25, new Color(0.93f, 0.9f, 0.84f), TextAlignmentOptions.TopLeft);
         var back = Button(howWindow, "BackButton", "Kembali", new Vector2(0.5f, 0f), new Vector2(0f, 60f), new Vector2(300f, 70f), menu.OnCloseHowToPlayClicked);

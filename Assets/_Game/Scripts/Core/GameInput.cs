@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 /// </summary>
 public static class GameInput
 {
-    static InputAction move, attack, skill, interact, healthPotion, manaPotion, pause, map;
+    static InputAction move, attack, skill, interact, healthPotion, manaPotion, pause, map, inventory;
 
     public static Vector2 Move => move != null ? move.ReadValue<Vector2>() : Vector2.zero;
     public static bool AttackPressed => Pressed(attack);
@@ -17,6 +17,7 @@ public static class GameInput
     public static bool ManaPotionPressed => Pressed(manaPotion);
     public static bool PausePressed => Pressed(pause);
     public static bool MapPressed => Pressed(map);
+    public static bool InventoryPressed => Pressed(inventory);
 
     /// <summary>True when the last attack/skill press came from the mouse, so we aim at the cursor.</summary>
     public static bool AttackUsedMouse => attack?.activeControl?.device is Mouse || skill?.activeControl?.device is Mouse;
@@ -50,8 +51,9 @@ public static class GameInput
         manaPotion = Button("ManaPotion", "<Keyboard>/2", "<Gamepad>/rightShoulder");
         pause = Button("Pause", "<Keyboard>/escape", "<Gamepad>/start");
         map = Button("Map", "<Keyboard>/m", "<Keyboard>/tab", "<Gamepad>/select");
+        inventory = Button("Inventory", "<Keyboard>/i", "<Gamepad>/rightStickPress");
 
-        foreach (var a in new[] { move, attack, skill, interact, healthPotion, manaPotion, pause, map })
+        foreach (var a in new[] { move, attack, skill, interact, healthPotion, manaPotion, pause, map, inventory })
             a.Enable();
     }
 
@@ -64,7 +66,7 @@ public static class GameInput
 
     static void DisposeAll()
     {
-        foreach (var a in new[] { move, attack, skill, interact, healthPotion, manaPotion, pause, map })
+        foreach (var a in new[] { move, attack, skill, interact, healthPotion, manaPotion, pause, map, inventory })
             a?.Dispose();
     }
 }

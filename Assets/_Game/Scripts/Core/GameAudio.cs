@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 /// <summary>Every sound effect in the game. The clips are listed in GameAudio.Sounds.</summary>
 public enum Sfx
 {
-    SwordSwing, SwordHit, ArrowShoot, ArrowHit,
+    Footstep, SwordSwing, SwordHit, ArrowShoot, ArrowHit,
     PlayerHurt, PlayerDeath, EnemyAttack, EnemyHurt, EnemyDeath,
     Coin, PotionPickup, PotionDrink, Crystal, ChestOpen, Dig, Break,
     RuneOn, RuneFail, PuzzleSolved, GateOpen, PortalOn, Upgrade,
@@ -48,6 +48,7 @@ public class GameAudio : MonoBehaviour
     // frequent small sounds (swings, coins, clicks) about -22 dB, big moments (crystal, puzzle) about -19 dB.
     static readonly Dictionary<Sfx, Sound> Sounds = new()
     {
+        [Sfx.Footstep] = new(0.36f, 0.1f, 0.12f, "sfx_footstep_1", "sfx_footstep_2", "sfx_footstep_3"),
         [Sfx.SwordSwing] = new(0.55f, 0.08f, 0.05f, "sfx_sword_swing_1", "sfx_sword_swing_2", "sfx_sword_swing_3"),
         [Sfx.SwordHit] = new(0.4f, 0.08f, 0.05f, "sfx_sword_hit_1", "sfx_sword_hit_2"),
         [Sfx.ArrowShoot] = new(0.8f, 0.05f, 0.05f, "sfx_arrow_shoot"),

@@ -5,7 +5,7 @@ using UnityEngine.EventSystems;
 
 /// <summary>
 /// Everything on screen during gameplay: HUD, interaction prompt, toast messages and all panels
-/// (clue, upgrades, pause, settings, game over, victory).
+/// (clue, inventory, upgrades, pause, settings, game over, victory).
 /// </summary>
 public class GameUI : MonoBehaviour
 {
@@ -40,6 +40,9 @@ public class GameUI : MonoBehaviour
     [SerializeField] TMP_Text clueTitle;
     [SerializeField] TMP_Text clueBody;
 
+    [Header("Inventory")]
+    [SerializeField] InventoryPanel inventoryPanel;
+
     [Header("Upgrade panel")]
     [SerializeField] GameObject upgradePanel;
     [SerializeField] TMP_Text upgradeGoldText;
@@ -71,6 +74,7 @@ public class GameUI : MonoBehaviour
         foreach (var panel in new[] { cluePanel, upgradePanel, pausePanel, gameOverPanel, victoryPanel })
             if (panel != null) panel.SetActive(false);
         if (settingsPanel != null) settingsPanel.gameObject.SetActive(false);
+        if (inventoryPanel != null) inventoryPanel.gameObject.SetActive(false);
         if (promptRoot != null) promptRoot.SetActive(false);
         if (toastGroup != null) toastGroup.alpha = 0f;
     }
@@ -108,6 +112,12 @@ public class GameUI : MonoBehaviour
         // E closes the clue panel (not on the same frame E opened it).
         if (cluePanel.activeSelf && Time.frameCount > dialogOpenedFrame && GameInput.InteractPressed)
             CloseDialogs();
+
+        if (GameInput.InventoryPressed)
+        {
+            if (inventoryPanel.IsOpen) CloseDialogs();
+            else if (player != null && player.CanAct) ShowInventory();
+        }
     }
 
     // ---------- HUD ----------
@@ -169,6 +179,13 @@ public class GameUI : MonoBehaviour
         GameManager.Instance?.OpenDialog();
     }
 
+    void ShowInventory()
+    {
+        inventoryPanel.Open();
+        GameAudio.Play(Sfx.UiOpen);
+        GameManager.Instance?.OpenDialog();
+    }
+
     public void ShowUpgrades()
     {
         RefreshUpgrades();
@@ -182,6 +199,7 @@ public class GameUI : MonoBehaviour
     {
         cluePanel.SetActive(false);
         upgradePanel.SetActive(false);
+        inventoryPanel.gameObject.SetActive(false);
         Select(null);
         GameManager.Instance?.CloseDialog();
     }

@@ -563,6 +563,16 @@ def amb_island():
 
 # =============================================================================== sound effects
 
+def sfx_footstep(seed):
+    """Soft step on grass and sand: a dull heel thump, then a short rustle."""
+    rnd = random.Random(100 + seed)
+    dur = 0.16
+    thump = env(osc(rnd.uniform(95, 120), dur, "sine", slide_to=55), 0.003, 0, decay=0.03)
+    rustle = env(bandpass(noise(dur, 100 + seed), rnd.uniform(900, 1300), 0.8, 600), 0.012, 0.01, decay=0.03)
+    x = [thump[i] * 0.7 + rustle[i] for i in range(len(thump))]
+    return fade_edges(normalize(lowpass(x, 3000), -1.0))
+
+
 def sfx_sword_swing(seed):
     rnd = random.Random(seed)
     dur = 0.22
@@ -854,6 +864,9 @@ SOUNDS = {
     "amb_island": amb_island,
     "jingle_victory": jingle_victory,
     "jingle_gameover": jingle_gameover,
+    "sfx_footstep_1": lambda: sfx_footstep(1),
+    "sfx_footstep_2": lambda: sfx_footstep(2),
+    "sfx_footstep_3": lambda: sfx_footstep(3),
     "sfx_sword_swing_1": lambda: sfx_sword_swing(1),
     "sfx_sword_swing_2": lambda: sfx_sword_swing(2),
     "sfx_sword_swing_3": lambda: sfx_sword_swing(3),

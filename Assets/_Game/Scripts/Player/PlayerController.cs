@@ -16,6 +16,8 @@ public class PlayerController : MonoBehaviour
     [SerializeField] float knockbackSpeed = 7f;
     [SerializeField] float knockbackTime = 0.15f;
     [SerializeField] float gameOverDelay = 1.5f;
+    [Tooltip("Distance walked between two footstep sounds.")]
+    [SerializeField] float stepDistance = 1.4f;
 
     public Health Health { get; private set; }
     public PlayerMana Mana { get; private set; }
@@ -32,6 +34,8 @@ public class PlayerController : MonoBehaviour
     Rigidbody2D rb;
     Vector2 moveInput;
     float knockbackUntil;
+    Vector2 lastPosition;
+    float walkedSinceStep;
 
     void Awake()
     {
@@ -70,6 +74,22 @@ public class PlayerController : MonoBehaviour
             if (Combat == null || !Combat.IsAttacking) body.Face(moveInput.x);
         }
         body.Locomotion(moving);
+        Footsteps(moving);
+    }
+
+    /// <summary>Counts the distance really covered, so walking against a wall makes no sound.</summary>
+    void Footsteps(bool moving)
+    {
+        Vector2 position = transform.position;
+        walkedSinceStep += Vector2.Distance(position, lastPosition);
+        lastPosition = position;
+
+        if (!moving) walkedSinceStep = stepDistance * 0.7f; // the first step sounds soon after starting to walk
+        else if (walkedSinceStep >= stepDistance)
+        {
+            walkedSinceStep = 0f;
+            GameAudio.Play(Sfx.Footstep);
+        }
     }
 
     void FixedUpdate()
